@@ -78,23 +78,25 @@ class RoamTest {
     }
 
     /** 한 번 던져서 끝날 때까지 지켜본다: 벌어진 일, 튕긴 횟수, 벽에 붙은 횟수, 구른 시간. */
-    private class Show(val fling: Roam.Fling, val caroms: Int, val sticks: Int, val rolled: Boolean)
+    private class Show(val fling: Roam.Fling, val caroms: Int, val sticks: Int, val rolled: Boolean, val perched: Boolean)
 
     private fun Roam.watch(dx: Float, dy: Float, w: Float = 400f, h: Float = 860f): Show {
         throwTo(dx, dy)
         val f = fling!!
-        var caroms = 0; var sticks = 0; var rolled = false
+        var caroms = 0; var sticks = 0; var rolled = false; var perched = false
         var left = bounces; var before = mode
         run(9f) {
             assertTrue("$f ${it.x},${it.y}", it.x in 0f..w && it.y in 0f..h)
             if (f == Roam.Fling.BILLIARD || f == Roam.Fling.BANK) { if (it.bounces < left) caroms++ ; left = it.bounces }
             if (it.mode == Roam.Mode.STUCK && before != Roam.Mode.STUCK) sticks++
             if (it.mode == Roam.Mode.ROLL) rolled = true
+            if (it.mode == Roam.Mode.PERCH) perched = true
+            assertTrue("$f: 한 번 던져 두 번 붙음", sticks <= 1)
             before = it.mode
         }
         assertNull("$f", fling)
         assertTrue("$f $mode", mode == Roam.Mode.STAND || mode == Roam.Mode.FREE)
-        return Show(f, caroms, sticks, rolled)
+        return Show(f, caroms, sticks, rolled, perched)
     }
 
     @Test fun `던질 때마다 다른 일이 벌어지고 늘 화면 안에서 끝난다`() {
@@ -108,7 +110,7 @@ class RoamTest {
         shows.getValue(Roam.Fling.STICK).let { all -> assertTrue(all.all { it.sticks <= 1 } && all.count { it.sticks == 1 } > all.size / 2) }
         shows.getValue(Roam.Fling.BILLIARD).forEach { assertTrue("${it.caroms}", it.caroms >= 5 && it.sticks == 0) }
         shows.getValue(Roam.Fling.BANK).forEach { assertTrue("${it.caroms}", it.caroms >= 2 && it.sticks == 1) }
-        shows.getValue(Roam.Fling.KICK).let { all -> assertTrue("${all.map { it.sticks }}", all.count { it.sticks == 2 } > all.size / 2) }
+        shows.getValue(Roam.Fling.KICK).forEach { assertTrue("벽에 붙지 않고 딛고 뛴다", it.perched && it.sticks == 0) }
         shows.getValue(Roam.Fling.ROLL).forEach { assertTrue(it.rolled && it.sticks == 0) }
     }
 
