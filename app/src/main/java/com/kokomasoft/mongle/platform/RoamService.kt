@@ -55,7 +55,10 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.kokomasoft.mongle.R
 import com.kokomasoft.mongle.core.Korean
+import com.kokomasoft.mongle.core.Lang
 import com.kokomasoft.mongle.core.PetState
+import com.kokomasoft.mongle.core.Words
+import com.kokomasoft.mongle.core.tr
 import com.kokomasoft.mongle.ui.Roam
 import com.kokomasoft.mongle.ui.Sfx
 import com.kokomasoft.mongle.ui.Spot
@@ -120,12 +123,12 @@ class RoamService : Service(), Roam.Host {
     }
 
     private fun note(name: String): android.app.Notification {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("roam", "홈 화면 마실", NotificationManager.IMPORTANCE_LOW))
+        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("roam", tr("홈 화면 마실"), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val home = PendingIntent.getService(this, 1, Intent(this, RoamService::class.java).setAction(HOME), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, "roam").setSmallIcon(R.drawable.ic_stat_pet).setColor(0xFFE77B8E.toInt())
-            .setContentTitle("${Korean.i(name)} 홈 화면에서 놀고 있어요").setContentText("눌러서 앱을 열면 방으로 돌아와요.")
-            .setContentIntent(open).addAction(0, "집으로 보내기", home).setOngoing(true).setShowWhen(false).build()
+            .setContentTitle(tr("{0} 홈 화면에서 놀고 있어요", Korean.i(name))).setContentText(tr("눌러서 앱을 열면 방으로 돌아와요."))
+            .setContentIntent(open).addAction(0, tr("집으로 보내기"), home).setOngoing(true).setShowWhen(false).build()
     }
 
     // ---- 창 ----
@@ -142,14 +145,14 @@ class RoamService : Service(), Roam.Host {
         roam = r
         live = this
         val text = TextMeasurer(createFontFamilyResolver(ui), Density(1f), LayoutDirection.Ltr, 24)
-        val font = FontFamily(Font(R.font.jua))
-        stage = Pane(ui, LayoutParams.MATCH_PARENT) { drawStageLayer(r, text, font) }
+        val fonts = HashMap<Lang, FontFamily>()
+        stage = Pane(ui, LayoutParams.MATCH_PARENT) { drawStageLayer(r, text, fonts.getOrPut(Words.lang) { FontFamily(Font(fontFile(Words.lang))) }) }
         toy = Pane(ui, 1) { drawToy(r) }
         body = Pane(ui, (Roam.BODY * density).roundToInt()) { drawRoamer(r) }
         ruler = Pane(ui, 1) {}
         measure()
         r.enter(ask?.from?.let { Spot(it.x / density, it.y / density, it.unit / density) })
-        body.contentDescription = "${state.name}. 톡 치면 대답하고, 길게 누르면 메뉴가 열려요."
+        body.contentDescription = tr("{0}. 톡 치면 대답하고, 길게 누르면 메뉴가 열려요.", state.name)
         touches(r)
         rule()
         place()

@@ -29,14 +29,17 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,10 +67,23 @@ private val INSIDE_WORD = Regex("(?<=[가-힣])(?=[가-힣.,!?…~'\")])")
 
 fun keepWords(text: String) = text.replace(INSIDE_WORD, "\u2060")
 
+/** 한 줄 글이 자리보다 길면 자르지 않고 글자째 줄인다. 말마다 길이가 달라서 버튼과 이름표에 필요하다. */
+private fun Modifier.fitWidth() = layout { measurable, room ->
+    val line = measurable.measure(room.copy(maxWidth = Constraints.Infinity))
+    val k = if (line.width > room.maxWidth) room.maxWidth / line.width.toFloat() else 1f
+    layout((line.width * k).toInt().coerceIn(room.minWidth, room.maxWidth), line.height) {
+        line.placeWithLayer(0, 0) {
+            scaleX = k
+            scaleY = k
+            transformOrigin = TransformOrigin(0f, 0.6f)
+        }
+    }
+}
+
 @Composable
 fun CuteText(text: String, size: Int = 16, color: Color = Tone.Ink, modifier: Modifier = Modifier, align: TextAlign? = null, maxLines: Int = Int.MAX_VALUE) {
     Text(
-        remember(text) { keepWords(text) }, modifier, color = color, textAlign = align, maxLines = maxLines,
+        remember(text) { keepWords(text) }, if (maxLines == 1) modifier.fitWidth() else modifier, color = color, textAlign = align, maxLines = maxLines,
         style = TextStyle(fontFamily = LocalCuteFont.current, fontSize = size.sp, lineHeight = (size * 1.42f).sp),
     )
 }

@@ -76,9 +76,12 @@ object Bond {
 
     private val COMMON = setOf("나는", "내가", "너는", "네가", "오늘", "있어", "했어", "그래", "진짜", "정말", "너무", "근데", "그런", "뭐해", "좋아", "하는", "는데", "어제", "내일", "이제", "지금", "해서", "에서", "거야", "이야", "없어", "같아", "하고")
 
-    /** 조사와 어미가 달라도 닮은 말을 찾도록 두 글자씩 자른다. */
+    /** 조사와 어미가 달라도 닮은 말을 찾도록 두 글자씩 자른다. 띄어쓰기를 하는 글자는 낱말의 앞머리로 견준다. */
     private fun pieces(text: String): Set<String> =
-        text.split(Regex("[^가-힣A-Za-z0-9]+")).flatMap { it.lowercase().windowed(2) }.filterNot { it in COMMON }.toSet()
+        text.lowercase().split(APART).flatMap { w -> if (DENSE.containsMatchIn(w)) w.windowed(2) else if (w.length < 4) listOf() else listOf(w.take(6)) }.filterNot { it in COMMON }.toSet()
+
+    private val APART = Regex("[^\\p{L}\\p{M}\\p{N}]+")
+    private val DENSE = Regex("[가-힣ぁ-ヿ\u4e00-\u9fff\u0e00-\u0e7f]")
 
     // --- 앞으로 있을 일
 

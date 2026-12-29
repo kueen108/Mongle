@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
+import com.kokomasoft.mongle.core.tr
 
 @Composable
 fun MongleApp(m: GameModel, font: FontFamily, insets: PaddingValues, ime: Dp, running: Boolean = true) {
@@ -81,10 +82,10 @@ private fun PlanWelcome(m: GameModel) = Box(
     contentAlignment = Alignment.Center,
 ) {
     Column(Modifier.padding(28.dp).fillMaxWidth().card(28.dp).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        CuteText("ChatGPT 플랜을 사용하고 있어요", 21, align = TextAlign.Center)
+        CuteText(tr("ChatGPT 플랜을 사용하고 있어요"), 21, align = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
-        CuteText("몽글에서 나누는 AI 대화는 내 ChatGPT 플랜 사용량에서 차감돼요. 설정의 '사용량 관리'에서 언제든 볼 수 있어요.", 15, Tone.Soft, align = TextAlign.Center)
+        CuteText(tr("몽글에서 나누는 AI 대화는 내 ChatGPT 플랜 사용량에서 차감돼요. 설정의 '사용량 관리'에서 언제든 볼 수 있어요."), 15, Tone.Soft, align = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
-        JellyButton(m::closeWelcome, "알겠어요", Modifier.fillMaxWidth(), Tone.Pink, Tone.PinkDeep) { CuteText("알겠어요", 17) }
+        JellyButton(m::closeWelcome, tr("알겠어요"), Modifier.fillMaxWidth(), Tone.Pink, Tone.PinkDeep) { CuteText(tr("알겠어요"), 17, maxLines = 1) }
     }
 }

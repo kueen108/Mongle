@@ -9,9 +9,11 @@ import android.os.Looper
 import android.net.Uri
 import android.provider.Settings
 import com.kokomasoft.mongle.BuildConfig
+import com.kokomasoft.mongle.core.Lang
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Postcard
 import com.kokomasoft.mongle.core.Reports
+import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.ui.Device
 import com.kokomasoft.mongle.ui.Sfx
 import com.kokomasoft.mongle.ui.Spot
@@ -37,10 +39,15 @@ class AndroidDevice(private val context: Context) : Device {
     var sendTo: (Intent) -> Unit = {}
     /** 펫이 밖으로 나가면 앱이 물러나 홈 화면이 보이게 한다. */
     var stepAside: () -> Unit = {}
+    /** 고른 언어로 화면을 다시 그린다. */
+    var redraw: () -> Unit = {}
     private val main = Handler(Looper.getMainLooper())
     private val tune = Tune(context)
 
     private val sounds = Sounds(context)
+
+    override val picked get() = Tongue.picked(context)
+    override fun pick(lang: Lang?) { if (Tongue.pick(context, lang)) redraw() }
 
     override fun load(): PetState? = store.load()
 
@@ -94,7 +101,7 @@ class AndroidDevice(private val context: Context) : Device {
 
     override fun cameHome() = RoamService.takeLast()
 
-    override val privacyPage get() = BuildConfig.PRIVACY_URL.ifBlank { null }
+    override val privacyPage get() = BuildConfig.PRIVACY_URL.ifBlank { null }?.let { if (Words.korean) it else it.replace("PRIVACY.md", "PRIVACY.en.md") }
 
     override val sourcePage get() = BuildConfig.SOURCE_URL.ifBlank { null }
 

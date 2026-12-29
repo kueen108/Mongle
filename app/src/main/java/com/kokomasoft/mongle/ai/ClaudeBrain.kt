@@ -1,5 +1,6 @@
 package com.kokomasoft.mongle.ai
 
+import com.kokomasoft.mongle.core.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -57,7 +58,7 @@ class ClaudeBrain(
                     val parsed = text?.let { runCatching { Json.parseToJsonElement(it).jsonObject }.getOrNull() }
                     if (parsed != null) return parsed
                 }
-                "refusal" -> throw BrainException("그 이야기는 대답하기 어렵대요. 다른 이야기를 해 볼까요?")
+                "refusal" -> throw BrainException(tr("그 이야기는 대답하기 어렵대요. 다른 이야기를 해 볼까요?"))
             }
         }
         throw BrainException(PetPrompt.NO_WORDS)
@@ -81,10 +82,10 @@ class ClaudeBrain(
                 c.outputStream.use { it.write(body.toByteArray()) }
                 when (val code = c.responseCode) {
                     200 -> Json.parseToJsonElement(c.inputStream.bufferedReader().readText()).jsonObject
-                    401, 403 -> throw BrainException("API 키가 맞지 않아요. 설정에서 확인해 주세요.")
-                    429 -> throw BrainException("지금은 말을 너무 많이 했어요. 잠시 뒤에 다시 불러 주세요.")
-                    in 500..599 -> throw BrainException("Claude 서버가 바빠요. 잠시 뒤에 다시 불러 주세요.", passing = true)
-                    else -> throw BrainException("Claude 연결에 문제가 있어요. (오류 $code)")
+                    401, 403 -> throw BrainException(tr("API 키가 맞지 않아요. 설정에서 확인해 주세요."))
+                    429 -> throw BrainException(tr("지금은 말을 너무 많이 했어요. 잠시 뒤에 다시 불러 주세요."))
+                    in 500..599 -> throw BrainException(tr("Claude 서버가 바빠요. 잠시 뒤에 다시 불러 주세요."), passing = true)
+                    else -> throw BrainException(tr("Claude 연결에 문제가 있어요. (오류 {0})", code))
                 }
             } finally {
                 c.disconnect()
@@ -94,10 +95,10 @@ class ClaudeBrain(
         } catch (e: BrainException) {
             throw e
         } catch (e: IOException) {
-            throw BrainException("인터넷 연결이 끊겼어요. 연결을 확인해 주세요.", e, passing = true)
+            throw BrainException(tr("인터넷 연결이 끊겼어요. 연결을 확인해 주세요."), e, passing = true)
         } catch (e: IllegalArgumentException) {
             // 깨진 JSON이나 헤더에 넣을 수 없는 키
-            throw BrainException("Claude 응답을 읽지 못했어요. API 키를 다시 확인해 주세요.", e)
+            throw BrainException(tr("Claude 응답을 읽지 못했어요. API 키를 다시 확인해 주세요."), e)
         }
     }
 

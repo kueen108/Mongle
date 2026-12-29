@@ -1,7 +1,7 @@
 package com.kokomasoft.mongle.core
 
 /** 오늘의 할 일. 하루에 셋만 나오고, 못 해도 잃는 것은 없다. */
-enum class Quest(val label: String, val goal: Int) {
+enum class Quest(private val ko: String, val goal: Int) {
     FEED("맛있는 밥 주기", 2),
     STROKE("쓰다듬어 주기", 8),
     PLAY("같이 놀기", 1),
@@ -9,10 +9,13 @@ enum class Quest(val label: String, val goal: Int) {
     BATH("깨끗하게 씻기기", 1),
     ANSWER("오늘의 질문에 답하기", 1),
     TRAVEL("여행 보내기", 1),
+    ;
+
+    val label get() = tr(ko)
 }
 
 /** 오늘의 질문에 답하고 싶지 않을 때 누르는 말. */
-const val SKIP_QUESTION = "다른 얘기 하자"
+val SKIP_QUESTION get() = tr("다른 얘기 하자")
 
 /** 펫이 하루에 하나 먼저 물어보는 말. 답은 기억이 된다. */
 val DAILY_QUESTIONS = listOf(

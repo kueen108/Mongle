@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Mongle</string>
+    <string name="widget_hello">Aku di sini</string>
+    <string name="widget_about">Lihat suasana hati dan wujud peliharaanmu tanpa membuka aplikasi.</string>
+</resources>

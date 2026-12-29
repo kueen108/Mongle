@@ -19,8 +19,8 @@ android {
         applicationId = providers.gradleProperty("mongle.appId").getOrElse("com.kokomasoft.mongle")
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.4.1"
+        versionCode = 7
+        versionName = "1.5"
         // 스토어에 내기 전에 gradle.properties에서 채운다.
         buildConfigField("String", "REPORT_URL", "\"${providers.gradleProperty("mongle.reportUrl").getOrElse("")}\"")
         buildConfigField("String", "SOURCE_URL", "\"${providers.gradleProperty("mongle.sourceUrl").getOrElse("")}\"")
@@ -47,6 +47,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // 앱 안에서 언어를 바꿀 수 있으므로 모든 언어를 함께 내려준다.
+    bundle { language { enableSplit = false } }
     buildFeatures { compose = true; buildConfig = true }
 }
 

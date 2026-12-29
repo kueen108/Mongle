@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">몽글</string>
-    <string name="widget_hello">나 여기 있어</string>
-    <string name="widget_about">앱을 열지 않아도 펫의 기분과 모습을 볼 수 있어요.</string>
+    <string name="app_name">Mongle</string>
+    <string name="widget_hello">I\'m right here</string>
+    <string name="widget_about">See your pet\'s mood and look without opening the app.</string>
 </resources>

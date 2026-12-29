@@ -41,6 +41,7 @@ import com.kokomasoft.mongle.core.Doodle
 import com.kokomasoft.mongle.core.DoodleReader
 import com.kokomasoft.mongle.core.Food
 import com.kokomasoft.mongle.core.Pt
+import com.kokomasoft.mongle.core.tr
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -207,7 +208,7 @@ private fun DrawScope.paper(r: Roam, text: TextMeasurer, font: FontFamily) {
     val w = r.width
     val wide = min(w - 28f, 380f); val x0 = (w - wide) / 2; val y0 = 64f
     drawRoundRect(Tone.Edge, Offset(x0, y0 + 3f), Size(wide, 128f), CornerRadius(28f)); drawRoundRect(Tone.Paper, Offset(x0, y0), Size(wide, 126f), CornerRadius(28f))
-    word(text, font, "화면에 한 번에 쓱 그려 보세요", 17f, Tone.Ink, Offset(w / 2, y0 + 26f))
+    word(text, font, tr("화면에 한 번에 쓱 그려 보세요"), 17f, Tone.Ink, Offset(w / 2, y0 + 26f))
     val cell = wide / Doodle.entries.size
     Doodle.entries.forEachIndexed { i, d ->
         val o = Offset(x0 + cell * (i + 0.5f), y0 + 70f)

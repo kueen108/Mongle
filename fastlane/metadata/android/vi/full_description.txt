@@ -1,0 +1,21 @@
+Đây là Mongle, bé thú cưng nhỏ xíu lún xuống mềm mại khi bạn vuốt ve.
+
+Bé nở ra từ trứng và lớn thành một trong 16 dáng vẻ, tùy cách bạn chăm. Bé được ôm nhiều lớn lên khác với bé mê chơi.
+
+• Dạo chơi: bé ra màn hình chính đi dạo. Ném lên thì bé dính vào tường hoặc nảy lung tung. Cầu trượt và quả bóng bạn vẽ bằng phấn sẽ thành thật.
+• Trò chuyện: bạn nói thì bé trả lời, nhớ điều bạn thích và việc bạn sắp làm.
+• Du lịch: chuẩn bị cơm hộp cho bé đi, bé mang bưu thiếp và quà về.
+• Trò chơi nhỏ: hứng đồ ăn vặt, nhảy mây, tìm cặp thẻ.
+• Trang điểm: mũ, kính, vòng cổ và phòng để thay đổi.
+• Làng: các bé trưởng thành sống trong làng và đến chơi.
+• Tiện ích: xem tâm trạng của bé mà không cần mở ứng dụng.
+
+Hôm nào bận thì cứ nghỉ. Bé không bỏ đi, không chết, và không có quảng cáo.
+
+Trò chuyện bằng AI
+Trò chuyện cơ bản và mọi trò chơi đều dùng được mà không cần kết nối gì. Nếu bạn kết nối tài khoản ChatGPT Plus hoặc Pro của mình, hoặc khóa API Claude, bé sẽ tự nghĩ câu trả lời. Khi đó cuộc trò chuyện và kỷ niệm được gửi đến công ty đó, và mức dùng tính vào tài khoản của bạn. Kết nối ChatGPT dành cho người từ 14 tuổi. AI có thể trả lời sai, và bạn có thể báo cáo câu trả lời lạ ngay trong ứng dụng.
+
+Quyền
+"Hiển thị trên các ứng dụng khác" chỉ dùng để vẽ bé trên màn hình chính. Không bao giờ đọc nội dung ứng dụng khác. Không cho phép thì mọi tính năng còn lại vẫn dùng được.
+
+Mongle là ứng dụng mã nguồn mở (GPL-3.0), có 16 ngôn ngữ. Mongle không liên kết với OpenAI hay Anthropic.

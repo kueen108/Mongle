@@ -3,17 +3,21 @@ package com.kokomasoft.mongle.core
 import kotlinx.serialization.Serializable
 
 /** 여행지. 엽서를 [need]장 모으면 열린다. 가까운 곳은 금방, 먼 곳은 자는 동안 다녀온다. */
-enum class Place(val label: String, val minutes: Int, val need: Int, val coins: Int, val blurb: String) {
+enum class Place(private val ko: String, val minutes: Int, val need: Int, val coins: Int, private val about: String) {
     BERRY("딸기밭", 20, 0, 8, "달콤한 냄새를 따라 산책"),
     BLOSSOM("벚꽃 숲", 60, 1, 14, "꽃비가 내리는 오솔길"),
     BEACH("조개 바다", 120, 3, 22, "발바닥이 간질간질한 모래"),
     SNOW("눈사람 마을", 240, 5, 34, "하얀 숨이 나오는 곳"),
     SPRING("구름 온천", 360, 8, 44, "김이 모락모락, 잠이 솔솔"),
     STARS("별똥별 언덕", 480, 12, 56, "소원을 세 번 빌 수 있는 밤"),
+    ;
+
+    val label get() = tr(ko)
+    val blurb get() = tr(about)
 }
 
 /** 기념품. 처음 가면 첫 번째를, 좋아하는 도시락을 싸 주거나 세 번째 가면 두 번째를 가져온다. */
-enum class Souvenir(val place: Place, val label: String, val note: String) {
+enum class Souvenir(val place: Place, private val ko: String, private val memo: String) {
     JAM(Place.BERRY, "딸기잼", "뚜껑이 잘 안 열린다"),
     LADYBUG(Place.BERRY, "무당벌레 브로치", "진짜인 줄 알고 인사했다"),
     PETAL(Place.BLOSSOM, "꽃잎 유리병", "흔들면 봄 냄새가 난다"),
@@ -26,6 +30,10 @@ enum class Souvenir(val place: Place, val label: String, val note: String) {
     EGG(Place.SPRING, "온천 달걀", "아까워서 못 먹겠다"),
     STARJAR(Place.STARS, "별사탕 병", "밤에 살짝 빛난다"),
     COMET(Place.STARS, "별똥별 조각", "소원을 하나 남겨 뒀다"),
+    ;
+
+    val label get() = tr(ko)
+    val note get() = tr(memo)
 }
 
 @Serializable

@@ -1,5 +1,7 @@
 package com.kokomasoft.mongle.ai
 
+import com.kokomasoft.mongle.core.Words
+import com.kokomasoft.mongle.core.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -107,11 +109,11 @@ class ChatGptAuth(
                 val back = waitForCallback(server, state)
                 returned()
 
-                if (back["error"] != null) throw BrainException("ChatGPT 연결을 취소했어요.")
+                if (back["error"] != null) throw BrainException(tr("ChatGPT 연결을 취소했어요."))
                 val code = back["code"]
                 val clientId = back["client_id"] ?: old.clientId
                 if (code == null || clientId == null || (old.clientId != null && clientId != old.clientId)) {
-                    throw BrainException("ChatGPT 연결을 마치지 못했어요. 다시 시도해 주세요.")
+                    throw BrainException(tr("ChatGPT 연결을 마치지 못했어요. 다시 시도해 주세요."))
                 }
                 // 코드 교환이 실패해도 같은 앱이 두 번 등록되지 않게 먼저 적어 둔다.
                 store(old.copy(clientId = clientId))
@@ -122,11 +124,11 @@ class ChatGptAuth(
                 )
                 val who = verify(token.text("id_token"), config, clientId, nonce)
                 val subject = who.text("sub")
-                if (old.subject != null && old.subject != subject) throw BrainException("전에 연결한 계정과 달라요. 계정을 바꾸려면 '새로 연결하기'를 눌러 주세요.")
+                if (old.subject != null && old.subject != subject) throw BrainException(tr("전에 연결한 계정과 달라요. 계정을 바꾸려면 '새로 연결하기'를 눌러 주세요."))
                 val known = old.copy(clientId = clientId, subject = subject, email = who.text("email"))
                 if ("chatgpt.tokens.use.direct" !in token.text("scope").orEmpty().split(" ")) {
                     store(known.copy(access = null, refresh = null, needsConsent = true))
-                    throw BrainException("로그인은 됐지만 플랜 사용이 허용되지 않았어요. 다시 눌러 허용해 주세요.")
+                    throw BrainException(tr("로그인은 됐지만 플랜 사용이 허용되지 않았어요. 다시 눌러 허용해 주세요."))
                 }
                 store(known.with(token))
             }
@@ -194,7 +196,7 @@ class ChatGptAuth(
         val life = (token["expires_in"] as? JsonPrimitive)?.longOrNull
         val access = token.text("access_token")
         val next = token.text("refresh_token")
-        if (life == null || access == null || next == null) throw BrainException("ChatGPT 응답을 읽지 못했어요. 다시 연결해 주세요.")
+        if (life == null || access == null || next == null) throw BrainException(tr("ChatGPT 응답을 읽지 못했어요. 다시 연결해 주세요."))
         return copy(access = access, refresh = next, expiresAt = now() + life * 1000, idToken = token.text("id_token") ?: idToken, needsConsent = false)
     }
 
@@ -210,7 +212,7 @@ class ChatGptAuth(
             val query = try { socket.use { answer(it, state) } } catch (e: IOException) { null }
             if (query != null) return query
         }
-        throw BrainException("로그인을 너무 오래 기다렸어요. 다시 시도해 주세요.")
+        throw BrainException(tr("로그인을 너무 오래 기다렸어요. 다시 시도해 주세요."))
     }
 
     private fun answer(socket: java.net.Socket, state: String): Map<String, String>? {
@@ -244,7 +246,7 @@ class ChatGptAuth(
 
     private fun discover(): Config = config ?: get("$issuer/.well-known/openid-configuration").let { d ->
         fun url(key: String) = d.text(key)?.takeIf { it.startsWith("$issuer/") }
-        val bad = { throw BrainException("ChatGPT 로그인 서버를 확인하지 못했어요.") }
+        val bad = { throw BrainException(tr("ChatGPT 로그인 서버를 확인하지 못했어요.")) }
         if (d.text("issuer") != issuer) bad()
         Config(url("authorization_endpoint") ?: bad(), url("token_endpoint") ?: bad(), url("jwks_uri") ?: bad(), url("revocation_endpoint"))
     }.also { config = it }
@@ -282,7 +284,7 @@ class ChatGptAuth(
     }
 
     private class TokenRejected(val code: String?, val status: Int) : Exception() {
-        fun shown() = BrainException(if (status >= 500 || status == 429) "ChatGPT 서버가 바빠요. 잠시 뒤에 다시 시도해 주세요." else "ChatGPT 연결에 문제가 있어요. (${code ?: status})")
+        fun shown() = BrainException(if (status >= 500 || status == 429) tr("ChatGPT 서버가 바빠요. 잠시 뒤에 다시 시도해 주세요.") else tr("ChatGPT 연결에 문제가 있어요. ({0})", code ?: status))
     }
 
     private fun open(url: String, fields: Map<String, String>?): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -305,12 +307,12 @@ class ChatGptAuth(
             val text = (if (code == 200) c.inputStream else c.errorStream)?.bufferedReader()?.readText().orEmpty()
             val body = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
             if (code != 200) throw TokenRejected(body?.text("error") ?: (body?.get("error") as? JsonObject)?.text("code"), code)
-            body ?: throw BrainException("ChatGPT 응답을 읽지 못했어요. 다시 시도해 주세요.")
+            body ?: throw BrainException(tr("ChatGPT 응답을 읽지 못했어요. 다시 시도해 주세요."))
         } finally {
             c.disconnect()
         }
     } catch (e: IOException) {
-        throw BrainException("인터넷 연결을 확인해 주세요.", e)
+        throw BrainException(tr("인터넷 연결을 확인해 주세요."), e)
     }
 
     private fun get(url: String) = try { fetch(url, null) } catch (e: TokenRejected) { throw e.shown() }
@@ -328,11 +330,11 @@ class ChatGptAuth(
         const val RESOURCE = "https://api.openai.com/v1"
         const val SCOPES = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
         const val CALLBACK = "/auth/callback"
-        const val EXPIRED = "ChatGPT 연결이 끝났어요. 설정에서 다시 연결해 주세요."
-        const val BAD_ID = "ChatGPT 계정을 확인하지 못했어요. 다시 연결해 주세요."
+        val EXPIRED get() = tr("ChatGPT 연결이 끝났어요. 설정에서 다시 연결해 주세요.")
+        val BAD_ID get() = tr("ChatGPT 계정을 확인하지 못했어요. 다시 연결해 주세요.")
         val DEAD_GRANT = setOf("invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused")
-        const val DONE_PAGE = "<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content='width=device-width'><title>몽글</title>" +
-            "<body style='font:18px sans-serif;text-align:center;padding:30vh 24px;background:#fff0e3;color:#5b3a35'>몽글로 돌아가면 연결이 마무리돼요.<br>이 창은 닫아도 괜찮아요." +
+        val DONE_PAGE get() = "<!doctype html><html lang=${Words.lang.tag}><meta charset=utf-8><meta name=viewport content='width=device-width'><title>${tr("몽글")}</title>" +
+            "<body style='font:18px sans-serif;text-align:center;padding:30vh 24px;background:#fff0e3;color:#5b3a35'>${tr("몽글로 돌아가면 연결이 마무리돼요.")}<br>${tr("이 창은 닫아도 괜찮아요.")}" +
             "<script>history.replaceState(null,'','/done')</script>"
 
         fun b64(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)

@@ -22,7 +22,7 @@ object PetEngine {
         }
         return PetState(
             name = name, species = species, bornAt = now, lastTick = now, today = today,
-            favorite = favorite, events = listOf("알에서 태어났다"),
+            favorite = favorite, events = listOf(tr("알에서 태어났다")),
         ).let { newDay(it, today) }
     }
 
@@ -86,13 +86,13 @@ object PetEngine {
             joy = up(s.joy, food.joy * if (fav) 2f else 1f),
             favoriteFound = s.favoriteFound || fav,
         )
-        return Result.Ok(earn(fed, 6, Trait.FOODIE).did(Quest.FEED).log(Korean.eul(food.label) + " 먹었다"), fav)
+        return Result.Ok(earn(fed, 6, Trait.FOODIE).did(Quest.FEED).log(tr("{0} 먹었다", Korean.eul(food.label))), fav)
     }
 
     fun bathe(s: PetState): Result {
         busy(s)?.let { return Result.No(it) }
         if (s.clean >= 97f) return Result.No(Refusal.CLEAN)
-        return Result.Ok(earn(s.copy(clean = 100f, joy = up(s.joy, 6f)), 8, null).did(Quest.BATH).log("거품 목욕을 했다"))
+        return Result.Ok(earn(s.copy(clean = 100f, joy = up(s.joy, 6f)), 8, null).did(Quest.BATH).log(tr("거품 목욕을 했다")))
     }
 
     fun cleanPoop(s: PetState): PetState =
@@ -101,7 +101,7 @@ object PetEngine {
     fun sleep(s: PetState): Result {
         if (s.trip != null) return Result.No(Refusal.AWAY)
         if (s.energy >= 92f) return Result.No(Refusal.RESTED)
-        return Result.Ok(s.copy(sleeping = true).log("포근하게 잠들었다"))
+        return Result.Ok(s.copy(sleeping = true).log(tr("포근하게 잠들었다")))
     }
 
     /** 덜 잤을 때 깨우면 살짝 삐진다. */
@@ -112,7 +112,7 @@ object PetEngine {
     fun stroke(s: PetState, now: Long): PetState {
         if (busy(s) != null || now - s.lastPetAt < 1_000L) return s
         val p = earn(s.copy(joy = up(s.joy, 1.6f), lastPetAt = now), 1, Trait.CUDDLY).did(Quest.STROKE)
-        val line = "쓰다듬어 줘서 기분이 좋았다"
+        val line = tr("쓰다듬어 줘서 기분이 좋았다")
         return if (line in p.events) p else p.log(line)
     }
 
@@ -140,7 +140,7 @@ object PetEngine {
             bests = s.bests + (game to max(best(s, game), score)),
         ),
         10, Trait.PLAYFUL, 4,
-    ).did(Quest.PLAY).log("${game.label} 놀이에서 ${score}점을 냈다")
+    ).did(Quest.PLAY).log(tr("{0} 놀이에서 {1}점을 냈다", game.label, score))
 
     /** 홈 화면으로 나갈 수 있는지. */
     fun canRoam(s: PetState): Refusal? = busy(s)
@@ -151,7 +151,7 @@ object PetEngine {
     fun doodled(s: PetState, d: Doodle): PetState {
         val new = d !in s.doodles
         val p = earn(s.copy(doodles = s.doodles + d, coins = s.coins + if (new) DOODLE_GIFT else 0, joy = up(s.joy, 4f)), 2, Trait.PLAYFUL)
-        val line = "크레용으로 그린 ${Korean.ro(d.becomes)} 놀았다"
+        val line = tr("크레용으로 그린 {0} 놀았다", Korean.ro(d.becomes))
         return if (line in p.events) p else p.log(line)
     }
 
@@ -159,7 +159,7 @@ object PetEngine {
 
     fun buy(s: PetState, a: Accessory): PetState? =
         if (a in s.owned || s.coins < a.price) null
-        else s.copy(coins = s.coins - a.price, owned = s.owned + a, worn = s.worn + (a.slot to a)).log("${Korean.eul(a.label)} 선물받았다")
+        else s.copy(coins = s.coins - a.price, owned = s.owned + a, worn = s.worn + (a.slot to a)).log(tr("{0} 선물받았다", Korean.eul(a.label)))
 
     fun toggle(s: PetState, a: Accessory): PetState = when {
         a !in s.owned -> s
@@ -170,7 +170,7 @@ object PetEngine {
     fun pickRoom(s: PetState, r: RoomTheme): PetState? = when {
         r in s.rooms -> s.copy(room = r)
         s.coins < r.price -> null
-        else -> s.copy(coins = s.coins - r.price, rooms = s.rooms + r, room = r).log("방을 ${Korean.ro(r.label)} 꾸몄다")
+        else -> s.copy(coins = s.coins - r.price, rooms = s.rooms + r, room = r).log(tr("방을 {0} 꾸몄다", Korean.ro(r.label)))
     }
 
     /** 기억은 같은 내용을 두 번 넣지 않고 최근 120개만 남긴다. */
@@ -227,7 +227,7 @@ object PetEngine {
         if (p.stamps % STAMPS_PER_GIFT != 0) return Claim(p, true)
         val gift = Accessory.entries.filter { it.price > 0 && it !in p.owned }.minByOrNull { it.price }
             ?: return Claim(p.copy(coins = p.coins + 150), true, bonus = 150)
-        return Claim(p.copy(owned = p.owned + gift).log("도장을 모아 ${Korean.eul(gift.label)} 받았다"), true, gift)
+        return Claim(p.copy(owned = p.owned + gift).log(tr("도장을 모아 {0} 받았다", Korean.eul(gift.label))), true, gift)
     }
 
     // --- 오늘의 질문
@@ -236,7 +236,7 @@ object PetEngine {
     fun ask(s: PetState, now: Long): PetState? {
         if (s.askedDay == s.today) return null
         val q = DAILY_QUESTIONS[Math.floorMod(s.today.hashCode() + s.bornAt.toInt(), DAILY_QUESTIONS.size)]
-        return s.copy(askedDay = s.today, question = q).say(true, q, now)
+        return s.copy(askedDay = s.today, question = tr(q)).say(true, tr(q), now)
     }
 
     fun answered(s: PetState): PetState = if (s.question == null) s else s.copy(question = null, coins = s.coins + 5).did(Quest.ANSWER)
@@ -252,7 +252,7 @@ object PetEngine {
         if (s.coins < lunch.price) return Result.No(Refusal.POOR)
         return Result.Ok(
             s.copy(coins = s.coins - lunch.price, trip = Trip(place, now, now + place.minutes * 60_000L, lunch))
-                .did(Quest.TRAVEL).log("${Korean.ro(place.label)} 여행을 떠났다"),
+                .did(Quest.TRAVEL).log(tr("{0} 여행을 떠났다", Korean.ro(place.label))),
         )
     }
 
@@ -268,12 +268,12 @@ object PetEngine {
             else -> null
         }
         val stories = PLACE_STORIES.getValue(t.place)
-        val card = Postcard(t.place, t.backAt, stories[before.size % stories.size], s.name, s.species, s.stage, s.form, s.worn, found)
+        val card = Postcard(t.place, t.backAt, tr(stories[before.size % stories.size]), s.name, s.species, s.stage, s.form, s.worn, found)
         val home = s.copy(
             trip = null, postcards = (s.postcards + card).takeLast(200), souvenirs = s.souvenirs + setOfNotNull(found),
             coins = s.coins + t.place.coins, joy = up(s.joy, 25f), energy = max(FLOOR, s.energy - 12f), fullness = max(FLOOR, s.fullness - 15f),
         )
-        return earn(home, 14, null).log("${t.place.label}에 다녀왔다")
+        return earn(home, 14, null).log(tr("{0}에 다녀왔다", t.place.label))
     }
 
     /** 여행을 그만두고 바로 돌아온다. 엽서는 없다. */
@@ -284,13 +284,13 @@ object PetEngine {
     /** 놀러 온 친구에게 인사. 하루 한 번 작은 선물을 준다. */
     fun greetVisitor(s: PetState): PetState =
         if (s.visitor == null || s.visitDay == s.today) s
-        else s.copy(visitDay = s.today, coins = s.coins + 6, joy = up(s.joy, 8f)).log("${Korean.i(s.visitor!!.name)} 놀러 왔다")
+        else s.copy(visitDay = s.today, coins = s.coins + 6, joy = up(s.joy, 8f)).log(tr("{0} 놀러 왔다", Korean.i(s.visitor!!.name)))
 
     /** 어른이 된 펫은 마을로 보내고 새 알을 맞는다. 코인, 물건, 추억은 그대로 이어진다. */
     fun adopt(s: PetState, name: String, species: Species, now: Long): PetState? {
         if (s.stage != Stage.ADULT || s.trip != null) return null
         val egg = hatch(name, species, now, s.today)
-        return s.settle(egg.toFriend(), egg, s.friends + s.toFriend(), now).copy(events = listOf("알에서 태어났다"))
+        return s.settle(egg.toFriend(), egg, s.friends + s.toFriend(), now).copy(events = listOf(tr("알에서 태어났다")))
     }
 
     /** 마을 친구를 집으로 데려오고, 지금 펫은 마을로 간다. */
@@ -298,7 +298,7 @@ object PetEngine {
         val f = s.friends.getOrNull(index) ?: return null
         if (s.trip != null) return null
         return s.settle(f, PetState(f.name, f.species, bornAt = f.bornAt, lastTick = now), s.friends.toMutableList().also { it[index] = s.toFriend() }, now)
-            .log("${Korean.i(f.name)} 집에 돌아왔다")
+            .log(tr("{0} 집에 돌아왔다", Korean.i(f.name)))
     }
 
     private fun PetState.settle(f: Friend, fresh: PetState, friends: List<Friend>, now: Long) = copy(
@@ -325,6 +325,6 @@ object PetEngine {
         val grown = maxOf(stage, s.stage)
         val traits = if (trait == null) s.traits else s.traits + (trait to (s.traits[trait] ?: 0) + weight)
         val next = settleForm(s.copy(bond = b, stage = grown, traits = traits))
-        return if (grown != s.stage) next.log("${Korean.ro(next.form?.label ?: grown.label)} 자랐다") else next
+        return if (grown != s.stage) next.log(tr("{0} 자랐다", Korean.ro(next.form?.label ?: grown.label))) else next
     }
 }

@@ -2,7 +2,7 @@
 
 > **Mongle** is a free, open-source AI virtual pet for Android, written in Kotlin and Jetpack Compose. Everything on screen is drawn in code. Players may connect their own ChatGPT plan (Sign in with ChatGPT) or a Claude API key; it also works fully offline. There is no server, no ads and no payment. Licensed under GPL-3.0.
 
-말랑한 2D 펫을 키우는 AI 다마고치 Android 앱. Kotlin과 Jetpack Compose로 만들었고, 캐릭터와 방, 아이콘까지 이미지 파일 없이 전부 `Canvas` 코드로 그린다(앱 아이콘 PNG만 예외이며 같은 코드로 뽑았다).
+말랑한 2D 펫을 키우는 AI 펫 Android 앱. Kotlin과 Jetpack Compose로 만들었고, 캐릭터와 방, 아이콘까지 이미지 파일 없이 전부 `Canvas` 코드로 그린다(앱 아이콘 PNG만 예외이며 같은 코드로 뽑았다).
 
 ## 실행
 
@@ -19,6 +19,15 @@ Android Studio로 열거나 `./gradlew installRelease`. 폰에서는 debug보다
 | `platform` | 저장, 키 보관, 효과음과 배경 음악 합성, 알림, 위젯(`PetWidget`), 홈 화면 마실(`RoamService`), 공유(`SharePicture`), `MainActivity` |
 
 `core`, `art`, `ui`, `ai`는 Android API를 직접 쓰지 않는다.
+
+## 언어
+
+16개 언어를 지원한다. 코드에는 한국어 원문을 `tr("{0} 먹었다", 이름)`처럼 적고, 번역은 `app/src/main/resources/lang/<태그>.tsv`에 "원문<탭>번역"으로 둔다. `Words.lang`이 고른 언어이고, 고른 적이 없으면 폰의 언어를 따른다. 지원하지 않는 언어의 폰에서는 영어가 나온다.
+
+- 문장을 고치거나 더하면 모든 tsv의 같은 원문 줄도 고친다. 빠진 번역, 어긋난 `{0}`, 남은 한국어는 `WordsTest`가 잡는다.
+- `@`로 시작하는 줄은 오프라인 대화가 사용자의 말을 알아듣는 정규식이다(`LocalBrain`).
+- 언어를 더하려면 `Lang`에 한 줄, tsv 하나, `res/values-*/strings.xml`, `res/xml/locales_config.xml`, 글꼴(`platform/Tongue.kt`의 `fontFile`)을 더한다. 글꼴은 용량을 줄이려고 필요한 글자만 남긴 것이다.
+- AI에게 주는 지시문은 한국어이고, 답할 언어만 끝에 영어로 붙인다(`PetPrompt.tongue`).
 
 ## AI
 
@@ -43,11 +52,11 @@ Android Studio로 열거나 `./gradlew installRelease`. 폰에서는 debug보다
 
 1. 업로드 키: 프로젝트 루트에 `keystore.properties`(storeFile, storePassword, keyAlias, keyPassword)를 두면 release가 그 키로 서명된다. 없으면 debug 키로 서명된다. 이 파일과 키는 저장소에 올리지 않는다.
 2. `gradle.properties`를 채운다. `mongle.reportUrl`은 [신고 받는 곳](docs/report-inbox.md), `mongle.privacyUrl`은 [개인정보처리방침](PRIVACY.md), `mongle.sourceUrl`은 이 저장소의 주소다. 신고 주소가 비어 있으면 신고는 기기의 `reports.jsonl`에만 남는다.
-3. Play Console의 앱 콘텐츠에서 포그라운드 서비스 `specialUse` 사용 이유와 시연 영상을 신고한다.
+3. Play Console에 넣을 답은 [docs/play-console.md](docs/play-console.md), 언어별 제목과 설명, 출시 노트는 `fastlane/metadata/android`에 있다.
 4. `./gradlew bundleRelease`로 AAB를 만든다. 빠뜨린 값이 있으면 끝에 알려 준다.
 
 갈라져 나온 앱은 `-Pmongle.appId=…`로 자기 패키지 이름을 쓰고, `ChatGptAuth`의 `agent_name_hint`도 자기 앱 이름으로 바꾼다.
 
 ## 라이선스
 
-[GPL-3.0](LICENSE). 고친 앱을 배포하려면 그 소스도 같은 조건으로 공개해야 한다. 글꼴 Jua는 [SIL OFL 1.1](licenses/Jua-OFL.txt), AndroidX·Compose·Kotlin 라이브러리는 [Apache-2.0](licenses/Apache-2.0.txt)이다. 몽글은 OpenAI나 Anthropic이 만들거나 보증한 앱이 아니다.
+[GPL-3.0](LICENSE). 고친 앱을 배포하려면 그 소스도 같은 조건으로 공개해야 한다. 글꼴 Jua, Baloo 2, Nunito, Mali, M PLUS Rounded 1c, ZCOOL KuaiLe, Huninn은 [SIL OFL 1.1](licenses), AndroidX·Compose·Kotlin 라이브러리는 [Apache-2.0](licenses/Apache-2.0.txt)이다. 몽글은 OpenAI나 Anthropic이 만들거나 보증한 앱이 아니다.

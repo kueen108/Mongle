@@ -20,6 +20,7 @@ import com.kokomasoft.mongle.core.Deed
 import com.kokomasoft.mongle.core.Food
 import com.kokomasoft.mongle.core.Game
 import com.kokomasoft.mongle.core.Korean
+import com.kokomasoft.mongle.core.Lang
 import com.kokomasoft.mongle.core.Lines
 import com.kokomasoft.mongle.core.Mind
 import com.kokomasoft.mongle.core.Mood
@@ -36,6 +37,8 @@ import com.kokomasoft.mongle.core.SKIP_QUESTION
 import com.kokomasoft.mongle.core.Settings
 import com.kokomasoft.mongle.core.Species
 import com.kokomasoft.mongle.core.Stage
+import com.kokomasoft.mongle.core.Words
+import com.kokomasoft.mongle.core.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -93,6 +96,9 @@ interface Device {
     fun callIn(to: Spot?, back: (PetState) -> Unit)
     /** 그사이 스스로 집에 돌아왔으면 마지막 상태를 한 번 돌려준다. */
     fun cameHome(): PetState?
+    /** 앱에서 따로 고른 언어. 폰 설정을 따르면 null. */
+    val picked: Lang? get() = null
+    fun pick(lang: Lang?) {}
     fun now(): Long = System.currentTimeMillis()
 }
 
@@ -205,6 +211,7 @@ class GameModel(
         device.cameHome()?.let { settle(it) }
         outside = false
         if (wantOut) { wantOut = false; if (device.canRoam) scope.launch { delay(700); goOut() } }
+        pet?.let { if (it.tongue != Words.lang.tag) update(it.copy(tongue = Words.lang.tag, lines = Lines(), aside = "", thought = "")) }
         val before = pet
         catchUp()
         startTicking()
@@ -326,7 +333,7 @@ class GameModel(
             anim.bump(2.6f)
             device.music(p.settings.music)
             startTicking()
-            if (grewTo == null) speak(PetReply(listOf("다녀왔습니다!", "역시 집이 최고야!", "나 밖에서 재밌었어!").random(), Mood.EXCITED, Act.HOP))
+            if (grewTo == null) speak(PetReply(listOf(tr("다녀왔습니다!"), tr("역시 집이 최고야!"), tr("나 밖에서 재밌었어!")).random(), Mood.EXCITED, Act.HOP))
         }
     }
 
@@ -412,14 +419,14 @@ class GameModel(
 
     private fun refuse(why: Refusal) {
         val line = when (why) {
-            Refusal.FULL -> "배가 빵빵해. 더는 못 먹어…"
-            Refusal.ASLEEP -> "음냐… 자는 중이야…"
-            Refusal.TIRED -> "힘이 하나도 없어. 먼저 재워 줘…"
-            Refusal.CLEAN -> "벌써 뽀득뽀득한걸?"
-            Refusal.RESTED -> "눈이 말똥말똥해! 안 졸려!"
-            Refusal.AWAY -> { tell("지금은 여행 중이에요."); return }
-            Refusal.YOUNG -> "아직 멀리 가기엔 다리가 짧아!"
-            Refusal.POOR -> { sfx(Sfx.NOPE); tell("코인이 모자라요. 놀이로 모아 볼까요?"); return }
+            Refusal.FULL -> tr("배가 빵빵해. 더는 못 먹어…")
+            Refusal.ASLEEP -> tr("음냐… 자는 중이야…")
+            Refusal.TIRED -> tr("힘이 하나도 없어. 먼저 재워 줘…")
+            Refusal.CLEAN -> tr("벌써 뽀득뽀득한걸?")
+            Refusal.RESTED -> tr("눈이 말똥말똥해! 안 졸려!")
+            Refusal.AWAY -> { tell(tr("지금은 여행 중이에요.")); return }
+            Refusal.YOUNG -> tr("아직 멀리 가기엔 다리가 짧아!")
+            Refusal.POOR -> { sfx(Sfx.NOPE); tell(tr("코인이 모자라요. 놀이로 모아 볼까요?")); return }
         }
         sfx(Sfx.NOPE)
         speak(PetReply(line, if (why == Refusal.ASLEEP) Mood.SLEEPY else Mood.SULKY), voice = false)
@@ -437,7 +444,7 @@ class GameModel(
             replace(PetEngine.adopt(old, name, species, t) ?: return)
         }
         anim.celebrate()
-        speak(PetReply("뿌…? 안녕!", Mood.EXCITED, Act.HOP))
+        speak(PetReply(tr("뿌…? 안녕!"), Mood.EXCITED, Act.HOP))
     }
 
     fun open(p: Panel?) {
@@ -479,8 +486,8 @@ class GameModel(
                 sfx(Sfx.MUNCH)
                 scope.launch {
                     delay(2_500)
-                    if (r.favorite && !p.favoriteFound) speak(PetReply("이거야! 내가 세상에서 제일 좋아하는 맛!", Mood.EXCITED, Act.HOP))
-                    else speak(PetReply(ready { it.fed to it.copy(fed = it.fed.drop(1)) } ?: listOf("냠! 맛있다!", "한 입만 더…", "볼이 행복해.", "꿀꺽. 고마워!").random(), if (r.favorite) Mood.EXCITED else Mood.HAPPY))
+                    if (r.favorite && !p.favoriteFound) speak(PetReply(tr("이거야! 내가 세상에서 제일 좋아하는 맛!"), Mood.EXCITED, Act.HOP))
+                    else speak(PetReply(ready { it.fed to it.copy(fed = it.fed.drop(1)) } ?: listOf(tr("냠! 맛있다!"), tr("한 입만 더…"), tr("볼이 행복해."), tr("꿀꺽. 고마워!")).random(), if (r.favorite) Mood.EXCITED else Mood.HAPPY))
                 }
                 update(r.state)
             }
@@ -496,7 +503,7 @@ class GameModel(
                 foam = 0f
                 anim.bathing = true
                 sfx(Sfx.BUBBLE)
-                speak(PetReply("문질문질 해 줘!", Mood.HAPPY), voice = false)
+                speak(PetReply(tr("문질문질 해 줘!"), Mood.HAPPY), voice = false)
             }
         }
     }
@@ -515,7 +522,7 @@ class GameModel(
         val p = pet ?: return
         (PetEngine.bathe(p) as? PetEngine.Result.Ok)?.let { update(it.state) }
         anim.celebrate()
-        speak(PetReply("뽀송뽀송! 냄새 맡아 봐!", Mood.EXCITED))
+        speak(PetReply(tr("뽀송뽀송! 냄새 맡아 봐!"), Mood.EXCITED))
     }
 
     fun toggleSleep() {
@@ -524,7 +531,7 @@ class GameModel(
         if (p.sleeping) {
             val groggy = p.energy < 60f
             update(PetEngine.wake(p))
-            speak(if (groggy) PetReply("으응… 더 자고 싶은데…", Mood.SULKY) else PetReply("잘 잤다! 좋은 꿈 꿨어!", Mood.HAPPY, Act.HOP))
+            speak(if (groggy) PetReply(tr("으응… 더 자고 싶은데…"), Mood.SULKY) else PetReply(tr("잘 잤다! 좋은 꿈 꿨어!"), Mood.HAPPY, Act.HOP))
             return
         }
         when (val r = PetEngine.sleep(p)) {
@@ -532,7 +539,7 @@ class GameModel(
             is PetEngine.Result.Ok -> {
                 update(r.state)
                 sfx(Sfx.SLEEP)
-                speak(PetReply("잘 자… 내 꿈 꿔…", Mood.SLEEPY), voice = false)
+                speak(PetReply(tr("잘 자… 내 꿈 꿔…"), Mood.SLEEPY), voice = false)
                 writeDiary()
             }
         }
@@ -566,7 +573,7 @@ class GameModel(
         val p = pet ?: return
         replace(PetEngine.swap(p, index, device.now()) ?: return refuse(Refusal.AWAY))
         anim.celebrate()
-        speak(PetReply("다녀왔습니다! 집 냄새다!", Mood.EXCITED, Act.WAVE))
+        speak(PetReply(tr("다녀왔습니다! 집 냄새다!"), Mood.EXCITED, Act.WAVE))
     }
 
     fun greetVisitor() {
@@ -576,7 +583,7 @@ class GameModel(
         update(PetEngine.greetVisitor(p))
         sfx(if (first) Sfx.COIN else Sfx.POP)
         anim.burst(Spark.HEART, 5, -110f, -60f)
-        tell(if (first) "${Korean.i(v.name)} 놀러 왔어요. 선물로 코인 6개를 줬어요!" else "${Korean.i(v.name)} 신나게 놀고 있어요.")
+        tell(if (first) tr("{0} 놀러 왔어요. 선물로 코인 6개를 줬어요!", Korean.i(v.name)) else tr("{0} 신나게 놀고 있어요.", Korean.i(v.name)))
     }
 
     fun claim(q: Quest) {
@@ -586,9 +593,9 @@ class GameModel(
         val gift = c.gift
         sfx(if (gift != null || c.bonus > 0) Sfx.GROW else Sfx.COIN)
         when {
-            gift != null -> { panel = null; anim.celebrate(); tell("도장 7개! ${Korean.eul(gift.label)} 선물받았어요. 옷장에서 입혀 보세요.") }
-            c.bonus > 0 -> tell("도장 7개! 코인 ${c.bonus}개를 받았어요.")
-            c.stamped -> tell("오늘 할 일을 다 했어요. 도장을 하나 찍었어요!")
+            gift != null -> { panel = null; anim.celebrate(); tell(tr("도장 7개! {0} 선물받았어요. 옷장에서 입혀 보세요.", Korean.eul(gift.label))) }
+            c.bonus > 0 -> tell(tr("도장 7개! 코인 {0}개를 받았어요.", c.bonus))
+            c.stamped -> tell(tr("오늘 할 일을 다 했어요. 도장을 하나 찍었어요!"))
         }
     }
 
@@ -602,7 +609,7 @@ class GameModel(
                 sfx(Sfx.GROW)
                 update(r.state)
                 if (r.state.settings.notify) device.tripAlarm(r.state.trip!!.backAt)
-                tell("다녀오겠습니다! 엽서 쓸게!")
+                tell(tr("다녀오겠습니다! 엽서 쓸게!"))
             }
         }
     }
@@ -611,7 +618,7 @@ class GameModel(
         val p = pet ?: return
         update(PetEngine.recall(p))
         device.tripAlarm(null)
-        speak(PetReply("벌써 불렀어? 그래도 보고 싶었어!", Mood.HAPPY, Act.WAVE))
+        speak(PetReply(tr("벌써 불렀어? 그래도 보고 싶었어!"), Mood.HAPPY, Act.WAVE))
     }
 
     fun view(card: Postcard) { sfx(Sfx.POP); postcard = card }
@@ -619,7 +626,7 @@ class GameModel(
     fun closePostcard() {
         val justBack = panel == null
         postcard = null
-        if (justBack) speak(PetReply("다녀왔어! 네 생각 많이 했어!", Mood.EXCITED, Act.WAVE))
+        if (justBack) speak(PetReply(tr("다녀왔어! 네 생각 많이 했어!"), Mood.EXCITED, Act.WAVE))
     }
 
     fun share(card: Postcard? = null) { pet?.let { device.share(it, card) } }
@@ -631,17 +638,17 @@ class GameModel(
         val p = pet ?: return
         update(p.copy(chat = p.chat - line))
         if (bubble == line.text) bubble = null
-        report(line.text, reason, "이 말은 지난 대화에서 지웠어요.")
+        report(line.text, reason, tr("이 말은 지난 대화에서 지웠어요."))
     }
 
     fun report(page: DiaryPage, reason: String) {
         val p = pet ?: return
         update(p.copy(diary = p.diary - page))
-        report(page.text, reason, "이 일기는 지웠어요.")
+        report(page.text, reason, tr("이 일기는 지웠어요."))
     }
 
     private fun report(text: String, reason: String, done: String) = scope.launch {
-        tell(if (device.report(text, reason)) "신고했어요. $done" else "$done 신고 내용은 이 기기에 저장했어요.")
+        tell(if (device.report(text, reason)) tr("신고했어요. {0}", done) else tr("{0} 신고 내용은 이 기기에 저장했어요.", done))
     }
 
     fun startPlay(game: Game) {
@@ -670,7 +677,7 @@ class GameModel(
         }
         sfx(Sfx.COIN)
         anim.celebrate()
-        speak(PetReply(if (record) "신기록! 우리 최고다!" else ready { it.played to it.copy(played = it.played.drop(1)) } ?: listOf("재밌었어! 한 판 더?", "헥헥… 배고파졌다!", "다음엔 더 잘할 거야!").random(), Mood.EXCITED))
+        speak(PetReply(if (record) tr("신기록! 우리 최고다!") else ready { it.played to it.copy(played = it.played.drop(1)) } ?: listOf(tr("재밌었어! 한 판 더?"), tr("헥헥… 배고파졌다!"), tr("다음엔 더 잘할 거야!")).random(), Mood.EXCITED))
     }
 
     fun stroke() {
@@ -769,7 +776,7 @@ class GameModel(
                 val asked = before.question
                 if (asked != null && !said.endsWith("?") && !LocalBrain.inCrisis(said)) {
                     p = PetEngine.answered(p)
-                    if (reply.remember == null && said != SKIP_QUESTION) p = PetEngine.remember(p, "물어본 것: ${asked.take(30)} / 보호자의 답: ${said.take(30)}")
+                    if (reply.remember == null && said != SKIP_QUESTION) p = PetEngine.remember(p, tr("물어본 것: {0} / 보호자의 답: {1}", asked.take(30), said.take(30)))
                 }
                 reply.forget?.let { p = PetEngine.forget(p, it) }
                 reply.remember?.let { p = PetEngine.remember(p, it) }
@@ -818,7 +825,7 @@ class GameModel(
         if (checking) return
         checking = true
         scope.launch {
-            try { consult(brain) { it.reply(p, "안녕? 내 말 들려?", device.now()) } } catch (e: BrainException) { /* 이유는 contact에 남는다 */ } finally { checking = false }
+            try { consult(brain) { it.reply(p, tr("안녕? 내 말 들려?"), device.now()) } } catch (e: BrainException) { /* 이유는 contact에 남는다 */ } finally { checking = false }
         }
     }
 
@@ -828,7 +835,7 @@ class GameModel(
         foldJob?.cancel()
         missed = null
         update(p.copy(chat = emptyList(), story = "", storyAt = 0, thought = "", aside = "", question = null, lines = Lines()))
-        tell("지난 대화를 모두 잊었어요.")
+        tell(tr("지난 대화를 모두 잊었어요."))
     }
 
     fun forget(plan: Plan) { pet?.let { update(it.copy(plans = it.plans - plan)) } }
@@ -840,7 +847,7 @@ class GameModel(
         sfx(Sfx.COIN)
         update(n)
         anim.celebrate()
-        speak(PetReply("${a.label}! 나 어때? 잘 어울려?", Mood.EXCITED), voice = false)
+        speak(PetReply(tr("{0}! 나 어때? 잘 어울려?", a.label), Mood.EXCITED), voice = false)
     }
 
     fun decorate(r: RoomTheme) {
@@ -872,7 +879,7 @@ class GameModel(
         if (k != null && !hasGpt) pet?.let { update(it.copy(settings = it.settings.copy(auto = true))) }
         contact = null
         if (k != null) check()
-        tell(if (k != null) "Claude가 답하는지 확인할게요." else if (hasGpt) "키를 지웠어요. 이제 ChatGPT로 대화해요." else "키를 지웠어요. 기본 대화로 돌아가요.")
+        tell(if (k != null) tr("Claude가 답하는지 확인할게요.") else if (hasGpt) tr("키를 지웠어요. 이제 ChatGPT로 대화해요.") else tr("키를 지웠어요. 기본 대화로 돌아가요."))
     }
 
     private fun choose(mind: Mind) { pet?.let { update(it.copy(settings = it.settings.copy(mind = mind))) } }
@@ -887,14 +894,14 @@ class GameModel(
                 device.signingIn(true)
                 gpt.signIn(
                     fresh,
-                    openBrowser = { url -> if (!withContext(screen) { device.openPage(url) }) throw BrainException("로그인할 브라우저를 열 수 없어요.") },
+                    openBrowser = { url -> if (!withContext(screen) { device.openPage(url) }) throw BrainException(tr("로그인할 브라우저를 열 수 없어요.")) },
                     returned = { withContext(screen) { device.comeBack() } },
                 )
                 readLink()
                 choose(Mind.CHATGPT)
                 pet?.let { update(it.copy(settings = it.settings.copy(auto = auto))) }
                 welcome = pet?.settings?.gptSeen == false
-                tell("로그인했어요. ChatGPT가 답하는지 확인할게요.")
+                tell(tr("로그인했어요. ChatGPT가 답하는지 확인할게요."))
                 check()
             } catch (e: BrainException) {
                 readLink()
@@ -918,7 +925,7 @@ class GameModel(
             gptModels = emptyList()
             contact = null
             pet?.let { update(it.copy(settings = it.settings.copy(gptModel = null))) }
-            tell(if (everywhere) "ChatGPT 연결을 끊었어요." else "앱에서는 지웠어요. ChatGPT 설정에서도 연결을 끊어 주세요.")
+            tell(if (everywhere) tr("ChatGPT 연결을 끊었어요.") else tr("앱에서는 지웠어요. ChatGPT 설정에서도 연결을 끊어 주세요."))
         }
     }
 
@@ -929,31 +936,34 @@ class GameModel(
         }
     }
 
-    fun openPage(url: String) { if (!device.openPage(url)) tell("브라우저를 열 수 없어요.") }
+    val picked get() = device.picked
+    fun pick(lang: Lang?) = device.pick(lang)
+
+    fun openPage(url: String) { if (!device.openPage(url)) tell(tr("브라우저를 열 수 없어요.")) }
 
     fun forget(memory: String) {
         val p = pet ?: return
-        val isName = memory.startsWith("보호자의 이름은")
+        val isName = memory == tr("보호자의 이름은 {0}", p.ownerName) || p.ownerName != null && !Words.korean && p.ownerName in memory
         update(p.copy(memories = p.memories - memory, ownerName = if (isName) null else p.ownerName))
     }
 
     fun closeGrowth() {
         val s = grewTo ?: return
         grewTo = null
-        speak(PetReply("나 ${Korean.i(pet?.form?.label ?: s.label)} 됐어! 키 재 줘!", Mood.EXCITED, Act.HOP))
+        speak(PetReply(tr("나 {0} 됐어! 키 재 줘!", Korean.i(pet?.form?.label ?: s.label)), Mood.EXCITED, Act.HOP))
     }
 
-    fun savePet() = device.savePet { ok -> tell(if (ok) "펫을 파일에 담았어요. 새 앱의 첫 화면에서 불러오세요." else "파일에 담지 못했어요. 다른 곳을 골라 주세요.") }
+    fun savePet() = device.savePet { ok -> tell(if (ok) tr("펫을 파일에 담았어요. 새 앱의 첫 화면에서 불러오세요.") else tr("파일에 담지 못했어요. 다른 곳을 골라 주세요.")) }
 
     /** 다른 앱이나 폰에서 담아 온 펫을 이어서 키운다. */
     fun openPet() = device.openPet { p ->
         if (pet != null) return@openPet
-        if (p == null || p.name.isBlank()) { tell("몽글에서 담은 펫 파일이 아니에요."); return@openPet }
+        if (p == null || p.name.isBlank()) { tell(tr("몽글에서 담은 펫 파일이 아니에요.")); return@openPet }
         val t = device.now()
         // 알림 권한과 AI 연결은 이 기기에서 새로 정한다.
         update(p.copy(lastTick = minOf(p.lastTick, t), settings = p.settings.copy(notify = false, auto = false, gptSeen = false, gptModel = null)))
         resume()
-        tell("${Korean.i(p.name)} 이사 왔어요!")
+        tell(tr("{0} 이사 왔어요!", Korean.i(p.name)))
     }
 
     /** 지금 펫과 작별하고 알부터 다시 시작한다. */

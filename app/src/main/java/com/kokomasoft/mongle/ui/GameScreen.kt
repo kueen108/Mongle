@@ -44,6 +44,7 @@ import com.kokomasoft.mongle.core.Food
 import com.kokomasoft.mongle.core.Game
 import com.kokomasoft.mongle.core.PetEngine
 import com.kokomasoft.mongle.core.PetState
+import com.kokomasoft.mongle.core.tr
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sin
@@ -125,9 +126,9 @@ fun GameScreen(m: GameModel, pet: PetState, game: Game, insets: PaddingValues, r
 @Composable
 fun CatchScreen(m: GameModel, pet: PetState, insets: PaddingValues, game: CatchGame = remember { CatchGame() }, running: Boolean = true) = GameShell(
     m, pet, Game.CATCH, insets, running,
-    how = "화면을 누른 채 좌우로 움직여\n떨어지는 간식을 받아 주세요.\n밤송이는 따가우니 조심!",
+    how = tr("화면을 누른 채 좌우로 움직여\n떨어지는 간식을 받아 주세요.\n밤송이는 따가우니 조심!"),
     score = { game.score }, over = { game.over },
-    status = { if (game.combo >= 5) "연속 ${game.combo}! 점수 두 배" else "남은 시간 ${kotlin.math.ceil(game.left.coerceAtLeast(0f)).toInt()}초" },
+    status = { if (game.combo >= 5) tr("연속 {0}! 점수 두 배", game.combo) else tr("남은 시간 {0}초", kotlin.math.ceil(game.left.coerceAtLeast(0f)).toInt()) },
     gauge = { game.left / CatchGame.SECONDS }, step = game::step, aim = { game.target = it },
 ) { time ->
     drawSky(time)
@@ -186,31 +187,31 @@ internal fun GameShell(
                 Bar(gauge(), Color(0xFFFFB877), Modifier.fillMaxWidth().height(8.dp))
             }
             Spacer(Modifier.width(8.dp))
-            JellyButton({ m.back() }, "그만하기", Modifier.size(52.dp), radius = 26.dp, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.CLOSE, 24.dp, tint = Tone.Soft) }
+            JellyButton({ m.back() }, tr("그만하기"), Modifier.size(52.dp), radius = 26.dp, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.CLOSE, 24.dp, tint = Tone.Soft) }
         }
         if (!started) Column(Modifier.align(Alignment.Center).padding(horizontal = 32.dp).card(28.dp).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             CuteText(kind.label, 24)
             Spacer(Modifier.height(8.dp))
             CuteText(how, 16, Tone.Soft, align = TextAlign.Center)
-            if (before > 0) { Spacer(Modifier.height(6.dp)); CuteText("최고 기록 ${before}점", 15, Tone.Berry) }
+            if (before > 0) { Spacer(Modifier.height(6.dp)); CuteText(tr("최고 기록 {0}점", before), 15, Tone.Berry) }
             Spacer(Modifier.height(14.dp))
-            JellyButton({ started = true }, "시작", Modifier.fillMaxWidth(), Tone.Pink, Tone.PinkDeep) { CuteText("시작!", 18) }
+            JellyButton({ started = true }, tr("시작"), Modifier.fillMaxWidth(), Tone.Pink, Tone.PinkDeep) { CuteText(tr("시작!"), 18, maxLines = 1) }
         }
         frame
         if (over()) Column(Modifier.align(Alignment.Center).padding(horizontal = 32.dp).fillMaxWidth().card(28.dp).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val s = score()
-            CuteText(if (s > before) "신기록!" else "잘했어요!", 26, Tone.Berry)
+            CuteText(if (s > before) tr("신기록!") else tr("잘했어요!"), 26, Tone.Berry)
             Spacer(Modifier.height(6.dp))
-            CuteText("${s}점", 40)
-            CuteText("최고 기록 ${maxOf(before, s)}점", 14, Tone.Soft)
+            CuteText(tr("{0}점", s), 40)
+            CuteText(tr("최고 기록 {0}점", maxOf(before, s)), 14, Tone.Soft)
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlyphIcon(Glyph.COIN, 24.dp); Spacer(Modifier.width(6.dp)); CuteText("+${PetEngine.coinsFor(kind, s)}", 20)
             }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                JellyButton({ m.endPlay(kind, s) }, "집으로 가기", Modifier.weight(1f), padding = PaddingValues(8.dp)) { CuteText("집으로", 17) }
-                JellyButton({ m.endPlay(kind, s, again = true) }, "한 판 더 하기", Modifier.weight(1f), Tone.Pink, Tone.PinkDeep, padding = PaddingValues(8.dp)) { CuteText("한 판 더", 17) }
+                JellyButton({ m.endPlay(kind, s) }, tr("집으로 가기"), Modifier.weight(1f), padding = PaddingValues(8.dp)) { CuteText(tr("집으로"), 17, maxLines = 1) }
+                JellyButton({ m.endPlay(kind, s, again = true) }, tr("한 판 더 하기"), Modifier.weight(1f), Tone.Pink, Tone.PinkDeep, padding = PaddingValues(8.dp)) { CuteText(tr("한 판 더"), 17, maxLines = 1) }
             }
         }
     }

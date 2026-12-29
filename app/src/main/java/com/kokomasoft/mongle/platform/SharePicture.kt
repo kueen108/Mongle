@@ -28,6 +28,8 @@ import com.kokomasoft.mongle.art.picture
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Postcard
 import com.kokomasoft.mongle.core.Species
+import com.kokomasoft.mongle.core.Words
+import com.kokomasoft.mongle.core.tr
 import com.kokomasoft.mongle.ui.drawSky
 import com.kokomasoft.mongle.ui.keepWords
 import java.io.File
@@ -65,7 +67,7 @@ object SharePicture {
         }.asAndroidBitmap()
         val out = base.copy(Bitmap.Config.ARGB_8888, true)
         val c = Canvas(out)
-        val font = ResourcesCompat.getFont(context, R.font.jua)
+        val font = ResourcesCompat.getFont(context, fontFile(Words.lang))
         fun text(raw: String, size: Float, color: Int, y: Float, lines: Int, align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL) {
             val s = keepWords(raw)
             val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = font; textSize = size; this.color = color }
@@ -74,14 +76,14 @@ object SharePicture {
         }
         val ink = 0xFF4A3230.toInt(); val berry = 0xFFB8405C.toInt(); val soft = 0xFF806159.toInt()
         if (card != null) {
-            text("${card.place.label}에서", 40f, berry, 730f, 1)
+            text(tr("{0}에서", card.place.label), 40f, berry, 730f, 1)
             text(card.text, 56f, ink, 795f, 2)
             text("- ${card.name}", 48f, soft, 945f, 1, Layout.Alignment.ALIGN_OPPOSITE)
         } else {
             text(pet.name, 88f, ink, 1015f, 1, Layout.Alignment.ALIGN_CENTER)
             text(pet.form?.let { "${it.label} · ${it.blurb}" } ?: "${pet.species.label} · ${pet.stage.label}", 42f, soft, 1135f, 1, Layout.Alignment.ALIGN_CENTER)
         }
-        text("몽글에서 키우는 중", 34f, soft, h - 78f, 1, Layout.Alignment.ALIGN_CENTER)
+        text(tr("몽글에서 키우는 중"), 34f, soft, h - 78f, 1, Layout.Alignment.ALIGN_CENTER)
         return out
     }
 }

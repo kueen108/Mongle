@@ -1,0 +1,1 @@
+Cría una mascota blandita, habla con ella y juega en tu pantalla de inicio.

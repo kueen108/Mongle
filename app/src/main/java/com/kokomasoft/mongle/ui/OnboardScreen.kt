@@ -45,6 +45,8 @@ import com.kokomasoft.mongle.core.Korean
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Species
 import com.kokomasoft.mongle.core.Stage
+import com.kokomasoft.mongle.core.Words
+import com.kokomasoft.mongle.core.tr
 import kotlin.math.exp
 import kotlin.math.sin
 
@@ -70,8 +72,8 @@ fun OnboardScreen(m: GameModel, insets: PaddingValues, ime: Dp, startStep: Int =
     Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) { drawSky(time) }
         Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding() + 36.dp, start = 20.dp, end = 20.dp, bottom = maxOf(ime, insets.calculateBottomPadding()) + 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            CuteText(when (step) { 0 -> if (m.hatching) "새 알" else "몽글"; 1 -> "이름을 지어 주세요"; else -> "톡톡 두드려 깨워 주세요" }, if (step == 0) 44 else 27, align = TextAlign.Center)
-            if (step == 0) CuteText("함께 자랄 알을 골라 주세요", 18, Tone.Soft)
+            CuteText(when (step) { 0 -> if (m.hatching) tr("새 알") else tr("몽글"); 1 -> tr("이름을 지어 주세요"); else -> tr("톡톡 두드려 깨워 주세요") }, if (step == 0) 44 else 27, align = TextAlign.Center)
+            if (step == 0) CuteText(tr("함께 자랄 알을 골라 주세요"), 18, Tone.Soft)
             when (step) {
                 0 -> {
                     Spacer(Modifier.height(22.dp))
@@ -79,15 +81,15 @@ fun OnboardScreen(m: GameModel, insets: PaddingValues, ime: Dp, startStep: Int =
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             row.forEach { s ->
                                 val on = egg == s
-                                JellyButton({ egg = s }, "${s.label}. ${s.blurb}", Modifier.weight(1f).height(196.dp), if (on) Color(0xFFFFE9EC) else Tone.Paper, if (on) Tone.Pink else Tone.Edge, 28.dp, padding = PaddingValues(10.dp)) {
+                                JellyButton({ egg = s }, "${s.label}. ${s.blurb}", Modifier.weight(1f).height(196.dp), if (on) Color(0xFFFFE9EC) else Tone.Paper, if (on) Tone.Pink else Tone.Edge, 28.dp, padding = PaddingValues(8.dp)) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Canvas(Modifier.fillMaxWidth().height(104.dp)) {
+                                        Canvas(Modifier.fillMaxWidth().height(94.dp)) {
                                             val o = Offset(center.x, size.height * 0.95f)
                                             if (on) drawPet(s, Stage.BABY, PetPose(eyes = Eyes.HAPPY, squash = 0.03f * sin(time * 6f)), o, size.height / 140f)
                                             else drawEgg(s, o, size.height / 128f, tilt = sin(time * 2.4f + s.ordinal * 1.7f) * 4f)
                                         }
-                                        Spacer(Modifier.height(6.dp))
-                                        CuteText(s.label, 18)
+                                        Spacer(Modifier.height(4.dp))
+                                        CuteText(s.label, 18, maxLines = 1)
                                         CuteText(s.blurb, 12, Tone.Soft, align = TextAlign.Center)
                                     }
                                 }
@@ -96,11 +98,11 @@ fun OnboardScreen(m: GameModel, insets: PaddingValues, ime: Dp, startStep: Int =
                         Spacer(Modifier.height(12.dp))
                     }
                     Spacer(Modifier.weight(1f))
-                    JellyButton({ step = 1 }, "이 알로 할래요", Modifier.fillMaxWidth(), Tone.Pink, Tone.PinkDeep, enabled = egg != null) { CuteText("이 알로 할래요", 19) }
+                    JellyButton({ step = 1 }, tr("이 알로 할래요"), Modifier.fillMaxWidth(), Tone.Pink, Tone.PinkDeep, enabled = egg != null) { CuteText(tr("이 알로 할래요"), 19, maxLines = 1) }
                     if (!m.hatching) {
                         Spacer(Modifier.height(8.dp))
                         m.notice?.let { CuteText(it, 15, Tone.Berry); Spacer(Modifier.height(6.dp)) }
-                        JellyButton({ m.openPet() }, "키우던 펫 불러오기", Modifier.fillMaxWidth()) { CuteText("키우던 펫 불러오기", 16, Tone.Soft) }
+                        JellyButton({ m.openPet() }, tr("키우던 펫 불러오기"), Modifier.fillMaxWidth()) { CuteText(tr("키우던 펫 불러오기"), 16, Tone.Soft, maxLines = 1) }
                     }
                 }
                 1 -> {
@@ -108,27 +110,27 @@ fun OnboardScreen(m: GameModel, insets: PaddingValues, ime: Dp, startStep: Int =
                     Spacer(Modifier.weight(1f))
                     Egg(egg ?: Species.CAT, sin(time * 2.4f) * 4f, 0f, 0)
                     Spacer(Modifier.weight(1f))
-                    Field(name, { name = it.trimStart().take(8) }, "예: 몽이", Modifier.fillMaxWidth(), align = TextAlign.Center, onDone = { done() })
+                    Field(name, { name = it.trimStart().take(if (Words.lang.wide) 8 else 12) }, tr("예: 몽이"), Modifier.fillMaxWidth(), align = TextAlign.Center, onDone = { done() })
                     Spacer(Modifier.height(12.dp))
-                    JellyButton({ done() }, "이 이름이 좋아요", Modifier.fillMaxWidth(), Tone.Pink, Tone.PinkDeep, enabled = name.isNotBlank()) { CuteText("이 이름이 좋아요", 19) }
+                    JellyButton({ done() }, tr("이 이름이 좋아요"), Modifier.fillMaxWidth(), Tone.Pink, Tone.PinkDeep, enabled = name.isNotBlank()) { CuteText(tr("이 이름이 좋아요"), 19, maxLines = 1) }
                 }
                 else -> {
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.clickable(remember { MutableInteractionSource() }, null, role = Role.Button) {
                         taps++
                         shake = 1f
-                        if (taps >= TAPS) m.hatch(name.trim().ifEmpty { "몽이" }, egg ?: Species.CAT)
-                    }.semantics { contentDescription = "알 두드리기" }) {
+                        if (taps >= TAPS) m.hatch(name.trim().ifEmpty { tr("몽이") }, egg ?: Species.CAT)
+                    }.semantics { contentDescription = tr("알 두드리기") }) {
                         Egg(egg ?: Species.CAT, sin(time * 30f) * 9f * shake + sin(time * 2.4f) * 2f, 0.09f * shake * sin(time * 24f), taps)
                     }
                     Spacer(Modifier.height(20.dp))
                     val n = name.trim()
-                    CuteText(when (taps) { 0 -> "${Korean.i(n)} 안에서 자고 있어요"; 1 -> "어? 움직였어요!"; 2 -> "거의 다 됐어요!"; else -> "한 번만 더!" }, 18, Tone.Soft)
+                    CuteText(when (taps) { 0 -> tr("{0} 안에서 자고 있어요", Korean.i(n)); 1 -> tr("어? 움직였어요!"); 2 -> tr("거의 다 됐어요!"); else -> tr("한 번만 더!") }, 18, Tone.Soft)
                     Spacer(Modifier.weight(1f))
                 }
             }
         }
-        if (m.hatching) JellyButton({ m.back() }, "그만두기", Modifier.align(Alignment.TopEnd).padding(top = insets.calculateTopPadding() + 10.dp, end = 14.dp).size(52.dp), radius = 26.dp, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.CLOSE, 24.dp, tint = Tone.Soft) }
+        if (m.hatching) JellyButton({ m.back() }, tr("그만두기"), Modifier.align(Alignment.TopEnd).padding(top = insets.calculateTopPadding() + 10.dp, end = 14.dp).size(52.dp), radius = 26.dp, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.CLOSE, 24.dp, tint = Tone.Soft) }
     }
 }
 
@@ -159,17 +161,17 @@ fun GrowthScreen(pet: PetState, stage: Stage, onClose: () -> Unit, onShare: () -
             drawPet(pet.copy(stage = stage), PetPose(eyes = Eyes.SPARKLE, mouth = Mouth.OPEN, lift = hop * 26f, squash = if (hop < 0.2f) 0.10f else -0.03f, armL = 1f, armR = 1f, tailSwing = sin(time * 9f), blush = 0.9f), Offset(center.x, size.height * 0.60f), 1.55f * u)
         }
         Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = 28.dp, vertical = 72.dp).fillMaxWidth().card(28.dp).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            CuteText("${Korean.i(pet.name)} 자랐어요!", 26)
+            CuteText(tr("{0} 자랐어요!", Korean.i(pet.name)), 26)
             Spacer(Modifier.height(4.dp))
             val f = pet.form
             if (f != null) {
                 CuteText(f.label, 21, Tone.Berry)
-                CuteText("${f.blurb}.\n${f.trait.label}로 자라서 이 모습이 됐어요.", 16, Tone.Soft, align = TextAlign.Center)
-            } else CuteText("이제 ${stage.label}예요. 어떻게 돌봐 주느냐에 따라\n어른이 된 모습이 달라져요.", 16, Tone.Soft, align = TextAlign.Center)
+                CuteText(tr("{0}.\n{1}로 자라서 이 모습이 됐어요.", f.blurb, f.trait.label), 16, Tone.Soft, align = TextAlign.Center)
+            } else CuteText(tr("이제 {0}예요. 어떻게 돌봐 주느냐에 따라\n어른이 된 모습이 달라져요.", stage.label), 16, Tone.Soft, align = TextAlign.Center)
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                JellyButton(onShare, "자랑하기", Modifier.weight(1f), padding = PaddingValues(8.dp)) { CuteText("자랑하기", 17) }
-                JellyButton(onClose, "꼭 안아 주기", Modifier.weight(1f), Tone.Pink, Tone.PinkDeep, padding = PaddingValues(8.dp)) { CuteText("꼭 안아 주기", 17) }
+                JellyButton(onShare, tr("자랑하기"), Modifier.weight(1f), padding = PaddingValues(8.dp)) { CuteText(tr("자랑하기"), 17, maxLines = 1) }
+                JellyButton(onClose, tr("꼭 안아 주기"), Modifier.weight(1f), Tone.Pink, Tone.PinkDeep, padding = PaddingValues(8.dp)) { CuteText(tr("꼭 안아 주기"), 17, maxLines = 1) }
             }
         }
     }

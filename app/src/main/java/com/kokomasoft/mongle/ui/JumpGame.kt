@@ -17,6 +17,7 @@ import com.kokomasoft.mongle.art.drawPet
 import com.kokomasoft.mongle.art.drawStar
 import com.kokomasoft.mongle.core.Game
 import com.kokomasoft.mongle.core.PetState
+import com.kokomasoft.mongle.core.tr
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
@@ -115,9 +116,9 @@ class JumpGame(private val random: Random = Random.Default) {
 @Composable
 fun JumpScreen(m: GameModel, pet: PetState, insets: PaddingValues, game: JumpGame = remember { JumpGame() }, running: Boolean = true) = GameShell(
     m, pet, Game.JUMP, insets, running,
-    how = "손가락을 좌우로 움직여 구름을 밟아요.\n비구름은 한 번 밟으면 사라지고\n분홍 구름은 높이 튕겨 줘요.",
+    how = tr("손가락을 좌우로 움직여 구름을 밟아요.\n비구름은 한 번 밟으면 사라지고\n분홍 구름은 높이 튕겨 줘요."),
     score = { game.score }, over = { game.over },
-    status = { "높이 ${(game.height * 10).toInt()} · 별 ${game.caught}개" }, gauge = { (game.height / 40f).coerceIn(0f, 1f) },
+    status = { tr("높이 {0} · 별 {1}개", (game.height * 10).toInt(), game.caught) }, gauge = { (game.height / 40f).coerceIn(0f, 1f) },
     step = game::step, aim = { game.target = it },
 ) { time -> drawJump(pet, game, time) }
 

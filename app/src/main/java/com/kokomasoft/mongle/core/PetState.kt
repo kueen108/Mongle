@@ -3,11 +3,14 @@ package com.kokomasoft.mongle.core
 import kotlinx.serialization.Serializable
 
 /** 돌보는 방식에 따라 자라나는 성격. */
-enum class Trait(val label: String, val tone: String) {
+enum class Trait(private val ko: String, val tone: String) {
     CUDDLY("응석쟁이", "애교가 많고 자꾸 붙어 있고 싶어 한다"),
     PLAYFUL("장난꾸러기", "에너지가 넘치고 모든 걸 놀이로 바꾼다"),
     FOODIE("먹보", "이야기가 자꾸 먹을 것으로 흘러간다"),
     CHATTY("수다쟁이", "궁금한 게 많고 질문을 자주 한다"),
+    ;
+
+    val label get() = tr(ko)
 }
 
 enum class Mood { CALM, HAPPY, EXCITED, SHY, CURIOUS, SLEEPY, SAD, SULKY }
@@ -107,6 +110,8 @@ data class PetState(
     val lines: Lines = Lines(),
     /** 대화창 밖에서 마지막으로 한 혼잣말. 보호자가 거기에 대꾸할 수 있다. */
     val aside: String = "",
+    /** 마지막으로 말한 언어. 바뀌면 예전 언어로 떠올려 둔 말을 버린다. */
+    val tongue: String = "ko",
 ) {
     val trait: Trait? get() = traits.maxByOrNull { it.value }?.takeIf { it.value >= 3 }?.key
 

@@ -37,6 +37,7 @@ import com.kokomasoft.mongle.core.Food
 import com.kokomasoft.mongle.core.Game
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Souvenir
+import com.kokomasoft.mongle.core.tr
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.random.Random
@@ -123,9 +124,9 @@ private fun DrawScope.drawFace(i: Int, c: Offset, px: Float) = Food.entries.getO
 @Composable
 fun MatchScreen(m: GameModel, pet: PetState, insets: PaddingValues, game: MatchGame = remember { MatchGame() }, running: Boolean = true) = GameShell(
     m, pet, Game.MATCH, insets, running,
-    how = "카드 자리를 잘 봐 두었다가\n같은 그림 두 장을 찾아요.\n연달아 맞히면 점수가 커져요.",
+    how = tr("카드 자리를 잘 봐 두었다가\n같은 그림 두 장을 찾아요.\n연달아 맞히면 점수가 커져요."),
     score = { game.score }, over = { game.over },
-    status = { if (game.peek > 0f) "${game.level}번째 판, 잘 봐 두세요!" else if (game.combo >= 2) "${game.combo}번 연속! ${game.left.toInt()}초" else "${game.level}번째 판 · ${game.left.toInt()}초" },
+    status = { if (game.peek > 0f) tr("{0}번째 판, 잘 봐 두세요!", game.level) else if (game.combo >= 2) tr("{0}번 연속! {1}초", game.combo, game.left.toInt()) else tr("{0}번째 판 · {1}초", game.level, game.left.toInt()) },
     gauge = { game.left / MatchGame.START }, step = game::step, aim = null,
     content = { started, frame ->
         if (started) Column(
@@ -156,7 +157,7 @@ fun MatchScreen(m: GameModel, pet: PetState, insets: PaddingValues, game: MatchG
 private fun CardView(c: MatchGame.Card, frame: () -> Long, modifier: Modifier, tap: () -> Unit) = Canvas(
     modifier.fillMaxWidth().aspectRatio(0.86f)
         .clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = tap)
-        .semantics { contentDescription = if (c.up || c.done) faceLabel(c.face) else "뒤집힌 카드" },
+        .semantics { contentDescription = if (c.up || c.done) faceLabel(c.face) else tr("뒤집힌 카드") },
 ) {
     frame()
     val face = c.turn > 0.5f

@@ -10,13 +10,17 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /** 마법 크레용으로 그리면 진짜가 되는 것들. */
-enum class Doodle(val label: String, val becomes: String) {
+enum class Doodle(private val ko: String, private val real: String) {
     LINE("선", "미끄럼틀"),
     CIRCLE("동그라미", "공"),
     HEART("하트", "하트 풍선"),
     SQUARE("네모", "상자"),
     STAR("별", "별똥별"),
     TRIANGLE("세모", "주먹밥"),
+    ;
+
+    val label get() = tr(ko)
+    val becomes get() = tr(real)
 }
 
 data class Pt(val x: Float, val y: Float)

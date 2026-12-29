@@ -3,7 +3,7 @@ package com.kokomasoft.mongle.core
 import kotlinx.serialization.Serializable
 
 /** 어른이 됐을 때의 모습. 종과, 가장 많이 자란 성격으로 정해진다. 운에 맡기지 않는다. */
-enum class Form(val species: Species, val trait: Trait, val label: String, val blurb: String) {
+enum class Form(val species: Species, val trait: Trait, private val ko: String, private val about: String) {
     CAT_CUDDLY(Species.CAT, Trait.CUDDLY, "딸기모찌냥", "품에 안기면 딸기 향이 난다"),
     CAT_PLAYFUL(Species.CAT, Trait.PLAYFUL, "호랑모찌냥", "자기가 진짜 호랑이인 줄 안다"),
     CAT_FOODIE(Species.CAT, Trait.FOODIE, "식빵냥", "노릇하게 구워진 자세가 특기"),
@@ -21,6 +21,9 @@ enum class Form(val species: Species, val trait: Trait, val label: String, val b
     DINO_FOODIE(Species.DINO, Trait.FOODIE, "수박룡", "여름이 가장 좋다"),
     DINO_CHATTY(Species.DINO, Trait.CHATTY, "하늘룡", "날지는 못해도 꿈은 크다"),
     ;
+
+    val label get() = tr(ko)
+    val blurb get() = tr(about)
 
     companion object {
         fun of(species: Species, trait: Trait) = entries.first { it.species == species && it.trait == trait }
@@ -46,8 +49,12 @@ data class Friend(
     val thought: String = "",
 )
 
-enum class Game(val label: String, val blurb: String) {
+enum class Game(private val ko: String, private val about: String) {
     CATCH("간식 받기", "떨어지는 간식을 30초 동안 받아요"),
     JUMP("구름 타기", "구름을 밟고 끝없이 올라가요"),
     MATCH("짝 맞추기", "같은 그림 두 장을 찾아요"),
+    ;
+
+    val label get() = tr(ko)
+    val blurb get() = tr(about)
 }

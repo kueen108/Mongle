@@ -71,6 +71,8 @@ import com.kokomasoft.mongle.art.roomColors
 import com.kokomasoft.mongle.core.PetEngine
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Species
+import com.kokomasoft.mongle.core.Words
+import com.kokomasoft.mongle.core.tr
 
 @Composable
 fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, running: Boolean = true) {
@@ -102,7 +104,7 @@ fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, runn
             val b = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
             layout(constraints.maxWidth, constraints.maxHeight) {
                 val y = (headTop - 6.dp - lift).roundToPx() - b.height
-                b.place((constraints.maxWidth - b.width) / 2, maxOf(y, (top + 6.dp).roundToPx()))
+                b.place((constraints.maxWidth - b.width) / 2, maxOf(y, (top + if (m.panel == Panel.CLOSET) 66.dp else 6.dp).roundToPx()))
             }
         }) { if (pet.trip == null && !m.outside) Bubble(m.bubble, (m.thinking || m.stirring) && m.bubble == null) }
 
@@ -117,18 +119,18 @@ fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, runn
                 }
             }
             if (m.panel != Panel.CHAT && m.panel != Panel.CLOSET) Column(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 10.dp)) {
-                if (pet.trip == null) JellyButton({ m.goOut() }, "마실. 홈 화면으로 내보내기", Modifier.align(Alignment.End).padding(end = 14.dp, bottom = 8.dp).size(66.dp, 72.dp), radius = 24.dp, padding = PaddingValues(0.dp)) {
+                if (pet.trip == null) JellyButton({ m.goOut() }, tr("마실. 홈 화면으로 내보내기"), Modifier.align(Alignment.End).padding(end = 14.dp, bottom = 8.dp).size(66.dp, 72.dp), radius = 24.dp, padding = PaddingValues(0.dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Canvas(Modifier.size(34.dp, 38.dp)) { drawHomeDoor(Offset(size.width / 2, size.height - 1f), size.height / 100f, 1f) }
-                        CuteText("마실", 12)
+                        CuteText(tr("마실"), 12, maxLines = 1)
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    SideButton(Glyph.QUEST, "할 일", badge = pet.quests.count { PetEngine.ready(pet, it) }) { m.open(Panel.QUEST) }
-                    SideButton(Glyph.TRAVEL, "여행") { m.open(Panel.TRAVEL) }
-                    SideButton(Glyph.ALBUM, "도감") { m.open(Panel.ALBUM) }
-                    SideButton(Glyph.DIARY, "일기") { m.open(Panel.DIARY) }
-                    SideButton(Glyph.CLOSET, "꾸미기") { m.open(Panel.CLOSET) }
+                    SideButton(Glyph.QUEST, tr("할 일"), badge = pet.quests.count { PetEngine.ready(pet, it) }) { m.open(Panel.QUEST) }
+                    SideButton(Glyph.TRAVEL, tr("여행")) { m.open(Panel.TRAVEL) }
+                    SideButton(Glyph.ALBUM, tr("도감")) { m.open(Panel.ALBUM) }
+                    SideButton(Glyph.DIARY, tr("일기")) { m.open(Panel.DIARY) }
+                    SideButton(Glyph.CLOSET, tr("꾸미기")) { m.open(Panel.CLOSET) }
                 }
                 Spacer(Modifier.height(8.dp))
                 Dock(m, pet)
@@ -163,10 +165,10 @@ private fun TopBar(m: GameModel, pet: PetState) = Row(verticalAlignment = Alignm
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CuteText(pet.name, 17, maxLines = 1)
                 Spacer(Modifier.width(6.dp))
-                CuteText(listOfNotNull(pet.form?.label ?: pet.stage.label, pet.trait?.label).joinToString(" · "), 12, Tone.Soft, maxLines = 1)
+                CuteText(listOfNotNull(pet.form?.label ?: pet.stage.label, pet.trait?.label.takeIf { Words.lang.wide || pet.form == null }).joinToString(" · "), 12, Tone.Soft, maxLines = 1)
             }
             Spacer(Modifier.height(3.dp))
-            Bar(pet.growth, Tone.Pink, Modifier.fillMaxWidth().height(7.dp).semantics { contentDescription = "성장 ${(pet.growth * 100).toInt()}퍼센트" })
+            Bar(pet.growth, Tone.Pink, Modifier.fillMaxWidth().height(7.dp).semantics { contentDescription = tr("성장 {0}퍼센트", (pet.growth * 100).toInt()) })
         }
     }
     Spacer(Modifier.width(8.dp))
@@ -176,7 +178,7 @@ private fun TopBar(m: GameModel, pet: PetState) = Row(verticalAlignment = Alignm
         CuteText("${pet.coins}", 17)
     }
     Spacer(Modifier.width(8.dp))
-    JellyButton({ m.open(Panel.SETTINGS) }, "설정", Modifier.size(52.dp), radius = 26.dp, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.GEAR, 28.dp) }
+    JellyButton({ m.open(Panel.SETTINGS) }, tr("설정"), Modifier.size(52.dp), radius = 26.dp, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.GEAR, 28.dp) }
 }
 
 @Composable
@@ -191,10 +193,10 @@ fun Bar(value: Float, color: Color, modifier: Modifier) {
 
 @Composable
 private fun Gauges(pet: PetState) = Row(Modifier.fillMaxWidth().card(24.dp, Tone.Paper.copy(alpha = 0.94f)).padding(horizontal = 6.dp, vertical = 8.dp)) {
-    Gauge(Glyph.FOOD, "배부름", pet.fullness, Color(0xFFFFB877), Modifier.weight(1f))
-    Gauge(Glyph.SMILE, "기분", pet.joy, Color(0xFFFF9FAE), Modifier.weight(1f))
-    Gauge(Glyph.BOLT, "기운", pet.energy, Color(0xFFF7CF55), Modifier.weight(1f))
-    Gauge(Glyph.DROP, "깨끗함", pet.clean, Color(0xFF8CCFF2), Modifier.weight(1f))
+    Gauge(Glyph.FOOD, tr("배부름"), pet.fullness, Color(0xFFFFB877), Modifier.weight(1f))
+    Gauge(Glyph.SMILE, tr("기분"), pet.joy, Color(0xFFFF9FAE), Modifier.weight(1f))
+    Gauge(Glyph.BOLT, tr("기운"), pet.energy, Color(0xFFF7CF55), Modifier.weight(1f))
+    Gauge(Glyph.DROP, tr("깨끗함"), pet.clean, Color(0xFF8CCFF2), Modifier.weight(1f))
 }
 
 @Composable
@@ -212,10 +214,10 @@ private fun Gauge(g: Glyph, label: String, value: Float, color: Color, modifier:
 
 @Composable
 private fun SideButton(g: Glyph, label: String, badge: Int = 0, onClick: () -> Unit) = Box {
-    JellyButton(onClick, if (badge > 0) "$label, 받을 보상 ${badge}개" else label, Modifier.size(58.dp), radius = 22.dp, padding = PaddingValues(0.dp)) {
+    JellyButton(onClick, if (badge > 0) tr("{0}, 받을 보상 {1}개", label, badge) else label, Modifier.size(58.dp), radius = 22.dp, padding = PaddingValues(0.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             GlyphIcon(g, 28.dp)
-            CuteText(label, 11, Tone.Soft)
+            CuteText(label, 11, Tone.Soft, maxLines = 1)
         }
     }
     if (badge > 0) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(22.dp).background(Tone.Berry, CircleShape), contentAlignment = Alignment.Center) { CuteText("$badge", 12, Color.White) }
@@ -231,20 +233,20 @@ private fun Dock(m: GameModel, pet: PetState) = Row(
         JellyButton(onClick, label, Modifier.weight(1f).height(74.dp), c, e, 22.dp, padding = PaddingValues(0.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 GlyphIcon(g, 36.dp)
-                CuteText(label, 13)
+                CuteText(label, 13, maxLines = 1)
             }
         }
-    item(Glyph.FOOD, "밥 주기", Color(0xFFFFE4C7), Color(0xFFEFBE8E)) { m.open(Panel.FOOD) }
-    item(Glyph.PLAY, "놀기", Color(0xFFFFDDE1), Color(0xFFF0AAB4)) { m.open(Panel.PLAY) }
-    item(Glyph.BATH, "씻기", Color(0xFFDCF0FD), Color(0xFFA7CFE9)) { m.bath() }
-    if (pet.sleeping) item(Glyph.SUN, "깨우기", Color(0xFFFFF1C4), Color(0xFFE8CC7A)) { m.toggleSleep() }
-    else item(Glyph.SLEEP, "재우기", Color(0xFFE8E2FB), Color(0xFFBFB2E8)) { m.toggleSleep() }
-    item(Glyph.CHAT, "대화", Color(0xFFDDF4E2), Color(0xFFA6D8B3)) { m.open(Panel.CHAT) }
+    item(Glyph.FOOD, tr("밥 주기"), Color(0xFFFFE4C7), Color(0xFFEFBE8E)) { m.open(Panel.FOOD) }
+    item(Glyph.PLAY, tr("놀기"), Color(0xFFFFDDE1), Color(0xFFF0AAB4)) { m.open(Panel.PLAY) }
+    item(Glyph.BATH, tr("씻기"), Color(0xFFDCF0FD), Color(0xFFA7CFE9)) { m.bath() }
+    if (pet.sleeping) item(Glyph.SUN, tr("깨우기"), Color(0xFFFFF1C4), Color(0xFFE8CC7A)) { m.toggleSleep() }
+    else item(Glyph.SLEEP, tr("재우기"), Color(0xFFE8E2FB), Color(0xFFBFB2E8)) { m.toggleSleep() }
+    item(Glyph.CHAT, tr("대화"), Color(0xFFDDF4E2), Color(0xFFA6D8B3)) { m.open(Panel.CHAT) }
 }
 
 @Composable
 private fun BathBar(foam: Float, modifier: Modifier) = Column(modifier.padding(horizontal = 40.dp).card(26.dp).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    CuteText("손가락으로 문질러서 씻겨 주세요", 16)
+    CuteText(tr("손가락으로 문질러서 씻겨 주세요"), 16)
     Spacer(Modifier.height(10.dp))
     Bar(foam, Color(0xFF8CCFF2), Modifier.fillMaxWidth().height(14.dp))
 }
@@ -253,7 +255,7 @@ private fun BathBar(foam: Float, modifier: Modifier) = Column(modifier.padding(h
 @Composable
 private fun Bubble(text: String?, thinking: Boolean) {
     var last by remember { mutableStateOf("") }
-    if (thinking) last = "음…" else if (text != null) last = text
+    if (thinking) last = tr("음…") else if (text != null) last = text
     AnimatedVisibility(
         text != null || thinking,
         enter = scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), 0.3f, TransformOrigin(0.5f, 1f)) + fadeIn(),
@@ -275,6 +277,6 @@ private fun Bubble(text: String?, thinking: Boolean) {
                 drawPath(p, Color(0xFFD9B5A5), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }.padding(start = 18.dp, end = 18.dp, top = 11.dp, bottom = 22.dp),
             contentAlignment = Alignment.Center,
-        ) { CuteText(last, if (last.length > 60) 15 else 17, align = TextAlign.Center) }
+        ) { CuteText(last, if (last.length > 110) 13 else if (last.length > 60) 15 else 17, align = TextAlign.Center) }
     }
 }

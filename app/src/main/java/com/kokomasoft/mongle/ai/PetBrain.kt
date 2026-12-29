@@ -72,7 +72,7 @@ abstract class Thinker : PetBrain {
 
     /** 오래된 대화 [lines]를 지금까지의 이야기에 접어 넣는다. */
     suspend fun fold(state: PetState, lines: List<ChatLine>, now: Long): String =
-        ask(PetPrompt.FOLDER, listOf(Turn(false, PetPrompt.foldAsk(state, lines, now))), Shape.STORY).text("text").orEmpty()
+        ask(PetPrompt.folder, listOf(Turn(false, PetPrompt.foldAsk(state, lines, now))), Shape.STORY).text("text").orEmpty()
 
     /** 서버가 잠깐 바쁘거나 연결이 끊겼으면 한 번 더 해 본다. 오래 기다린 뒤라면 그만둔다. */
     private suspend fun <T> steady(again: () -> Boolean = { true }, work: suspend () -> T): T {

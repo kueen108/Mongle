@@ -1,0 +1,21 @@
+Ecco Mongle, un cucciolo piccolino che si schiaccia piano sotto il tuo dito.
+
+Nasce da un uovo e cresce in una di 16 forme, a seconda di come te ne prendi cura. Chi riceve tante coccole cresce diverso da chi ama giocare.
+
+• A spasso: esce a passeggiare sulla schermata Home. Lancialo e si attacca al muro o rimbalza. Lo scivolo o la palla che disegni con il gessetto diventano veri.
+• Chiacchiere: parlagli e ti risponde, ricordando cosa ti piace e cosa hai in programma.
+• Viaggi: preparagli il pranzo e torna con cartoline e ricordini.
+• Minigiochi: prendere le merendine, saltare sulle nuvole, trovare le coppie.
+• Guardaroba: cappelli, occhiali, collane e stanze da cambiare.
+• Villaggio: i cuccioli cresciuti vivono al villaggio e vengono a trovarti.
+• Widget: guarda di che umore è senza aprire l'app.
+
+Giornata piena? Riposati. Il tuo cucciolo non se ne va e non muore mai, e non ci sono pubblicità.
+
+Chiacchiere con l'IA
+Le chiacchiere di base e tutti i giochi funzionano senza collegare nulla. Se colleghi il tuo account ChatGPT Plus o Pro, o una chiave API di Claude, il cucciolo pensa da solo alle risposte. In quel caso conversazioni e ricordi vengono inviati a quell'azienda e l'uso viene scalato dal tuo account. Collegare ChatGPT è riservato a chi ha almeno 14 anni. L'IA può sbagliare, e puoi segnalare una risposta strana dentro l'app.
+
+Autorizzazione
+"Mostra sopra altre app" serve solo a disegnare il cucciolo sulla schermata Home. Il contenuto delle altre app non viene mai letto. Tutto il resto funziona anche senza.
+
+Mongle è open source (GPL-3.0) ed è disponibile in 16 lingue. Non è affiliata a OpenAI né ad Anthropic.

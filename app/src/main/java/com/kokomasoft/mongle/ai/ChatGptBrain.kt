@@ -1,5 +1,6 @@
 package com.kokomasoft.mongle.ai
 
+import com.kokomasoft.mongle.core.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -48,7 +49,7 @@ class ChatGptBrain(
     }
 
     override suspend fun ask(system: String, talk: List<Turn>, shape: Shape, partial: (String) -> Unit): JsonObject {
-        val slug = model ?: models().firstOrNull()?.slug ?: throw BrainException("이 ChatGPT 계정에서 쓸 수 있는 모델이 없어요.")
+        val slug = model ?: models().firstOrNull()?.slug ?: throw BrainException(tr("이 ChatGPT 계정에서 쓸 수 있는 모델이 없어요."))
         modelName = slug
         fun body(quick: Boolean) = buildJsonObject {
             put("model", slug)
@@ -95,7 +96,7 @@ class ChatGptBrain(
                         "response.completed" -> return said.toString()
                         "response.failed" -> throw explain(event["response"] as? JsonObject, 200)
                         "error" -> throw explain(event, 200)
-                        "response.incomplete" -> throw BrainException("말을 하다가 멈췄어요. 다시 말을 걸어 주세요.")
+                        "response.incomplete" -> throw BrainException(tr("말을 하다가 멈췄어요. 다시 말을 걸어 주세요."))
                     }
                 }
             }
@@ -107,7 +108,7 @@ class ChatGptBrain(
 
     /** 이 모델이 받지 않는 옵션을 보냈다. */
     private class Unsupported(val what: String) : Exception() {
-        fun shown() = BrainException("ChatGPT가 이 앱의 요청을 받지 않았어요. 설정에서 다른 모델을 골라 보세요. ($what)")
+        fun shown() = BrainException(tr("ChatGPT가 이 앱의 요청을 받지 않았어요. 설정에서 다른 모델을 골라 보세요. ({0})", what))
     }
 
     private class Unauthorized : Exception()
@@ -123,11 +124,11 @@ class ChatGptBrain(
                 work(auth.token())
             }
         } catch (e: Unauthorized) {
-            throw BrainException("ChatGPT가 연결을 받아 주지 않아요. 설정에서 다시 연결해 주세요.", e)
+            throw BrainException(tr("ChatGPT가 연결을 받아 주지 않아요. 설정에서 다시 연결해 주세요."), e)
         } catch (e: IOException) {
-            throw BrainException("인터넷 연결이 끊겼어요. 연결을 확인해 주세요.", e, passing = true)
+            throw BrainException(tr("인터넷 연결이 끊겼어요. 연결을 확인해 주세요."), e, passing = true)
         } catch (e: IllegalArgumentException) {
-            throw BrainException("ChatGPT 응답을 읽지 못했어요. 다시 말을 걸어 주세요.", e)
+            throw BrainException(tr("ChatGPT 응답을 읽지 못했어요. 다시 말을 걸어 주세요."), e)
         }
     }
 
@@ -147,21 +148,21 @@ class ChatGptBrain(
         val error = (body?.get("error") as? JsonObject) ?: body
         val code = error?.text("code")
         return when {
-            code == "subscription_sharing_usage_limit_exceeded" -> BrainException("ChatGPT 사용 한도를 다 썼어요. 설정의 '사용량 관리'에서 확인해 주세요.", limit = true)
-            code == "subscription_sharing_user_not_eligible" -> BrainException("이 ChatGPT 계정은 플랜을 앱에서 쓸 수 없어요. Plus나 Pro가 필요해요.")
+            code == "subscription_sharing_usage_limit_exceeded" -> BrainException(tr("ChatGPT 사용 한도를 다 썼어요. 설정의 '사용량 관리'에서 확인해 주세요."), limit = true)
+            code == "subscription_sharing_user_not_eligible" -> BrainException(tr("이 ChatGPT 계정은 플랜을 앱에서 쓸 수 없어요. Plus나 Pro가 필요해요."))
             code == "subscription_sharing_usage_unavailable" || code == "subscription_sharing_user_unavailable" -> BUSY
-            code == "model_not_found" -> BrainException("이 모델은 지금 쓸 수 없어요. 설정에서 다른 모델을 골라 주세요.")
+            code == "model_not_found" -> BrainException(tr("이 모델은 지금 쓸 수 없어요. 설정에서 다른 모델을 골라 주세요."))
             status == 401 -> Unauthorized()
-            status == 400 -> Unsupported(listOfNotNull(code ?: "오류 400", error?.text("param")).joinToString(", "))
-            status == 403 -> BrainException("이 계정이나 지역에서는 ChatGPT 플랜을 앱에서 쓸 수 없대요. (${code ?: "오류 403"})")
-            status == 429 -> BrainException("지금은 말을 너무 많이 했어요. 잠시 뒤에 다시 불러 주세요.")
+            status == 400 -> Unsupported(listOfNotNull(code ?: tr("오류 400"), error?.text("param")).joinToString(", "))
+            status == 403 -> BrainException(tr("이 계정이나 지역에서는 ChatGPT 플랜을 앱에서 쓸 수 없대요. ({0})", code ?: tr("오류 403")))
+            status == 429 -> BrainException(tr("지금은 말을 너무 많이 했어요. 잠시 뒤에 다시 불러 주세요."))
             status >= 500 -> BUSY
-            else -> BrainException("ChatGPT 연결에 문제가 있어요. (${code ?: "오류 $status"})")
+            else -> BrainException(tr("ChatGPT 연결에 문제가 있어요. ({0})", code ?: tr("오류 {0}", status)))
         }
     }
 
     private companion object {
-        val BUSY get() = BrainException("ChatGPT 서버가 바빠요. 잠시 뒤에 다시 불러 주세요.", passing = true)
+        val BUSY get() = BrainException(tr("ChatGPT 서버가 바빠요. 잠시 뒤에 다시 불러 주세요."), passing = true)
 
         fun message(role: String, text: String) = buildJsonObject {
             put("role", role)

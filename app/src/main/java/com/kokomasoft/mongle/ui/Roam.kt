@@ -16,6 +16,7 @@ import com.kokomasoft.mongle.core.PetEngine
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Pt
 import com.kokomasoft.mongle.core.Slot
+import com.kokomasoft.mongle.core.tr
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -60,7 +61,11 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         /** 바닥에 떨어져 데굴데굴 구른다. */
         ROLL(2),
     }
-    enum class Item(val label: String) { CRAYON("크레용"), SNACK("간식"), HIDE("숨기"), HOME("집으로") }
+    enum class Item(private val ko: String) {
+        CRAYON("크레용"), SNACK("간식"), HIDE("숨기"), HOME("집으로");
+
+        val label get() = tr(ko)
+    }
     enum class ToyKind { BALL, BALLOON, BOX, RICE, SNACK, STAR }
 
     class Toy(val kind: ToyKind, var x: Float, var y: Float, val r: Float, val color: Int, val food: Food? = null) {
@@ -199,11 +204,11 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         x = from.x; y = (from.y - half - 90f).coerceIn(top + half, bottom - half)
         big = Big(from, Spot(x, y + half, scale), 0f, 0.6f, 0f, 0f, 70f, false) {
             mode = Mode.FREE; vy = -260f
-            say(if (hinted) listOf("바깥이다!", "바깥 공기 좋다!", "여기 넓다!").random(random) else "바깥이다! 나를 꾹 눌러 봐!", 5f)
+            say(if (hinted) listOf(tr("바깥이다!"), tr("바깥 공기 좋다!"), tr("여기 넓다!")).random(random) else tr("바깥이다! 나를 꾹 눌러 봐!"), 5f)
             sound(Sfx.CHIRP)
         }
         sound(Sfx.GROW)
-        change(PetEngine.run { pet.log("홈 화면으로 마실을 나갔다") })
+        change(PetEngine.run { pet.log(tr("홈 화면으로 마실을 나갔다")) })
     }
 
     /** 앱이 열리면 방 안의 제자리로 날아간다. */
@@ -222,7 +227,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         wakeUp()
         placeDoor()
         doorT = 0f
-        say("나 먼저 집에 가 있을게!", 2f)
+        say(tr("나 먼저 집에 가 있을게!"), 2f)
     }
 
     private fun placeDoor() {
@@ -238,7 +243,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         if (dx == downX && dy == downY || big != null || leaving) return
         downX = dx; downY = dy
         goal = null
-        if (mode == Mode.STAND || mode == Mode.PEEK) { mode = Mode.FREE; calmDown(); anim.bump(-1.5f); if (dy < 0f && !pet.sleeping) say("으악, 천장으로 떨어진다!", 2.5f) }
+        if (mode == Mode.STAND || mode == Mode.PEEK) { mode = Mode.FREE; calmDown(); anim.bump(-1.5f); if (dy < 0f && !pet.sleeping) say(tr("으악, 천장으로 떨어진다!"), 2.5f) }
     }
 
     fun shaken() {
@@ -249,28 +254,28 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         vy += (random.nextFloat() - 0.5f) * 300f - downY * 600f
         wakeUp()
         dizzy = 3.6f
-        say("어질어질… 지진이야?", 3f)
+        say(tr("어질어질… 지진이야?"), 3f)
         sound(Sfx.OUCH)
     }
 
     fun power(plugged: Boolean) {
         if (pet.sleeping || big != null) return
-        if (plugged) { burst(Spark.STAR, 7); anim.feel(Mood.EXCITED, 4f); anim.act(Act.HOP); say("찌릿찌릿! 전기 맛있다!", 3.5f); sound(Sfx.COIN) }
-        else say("배터리 배불러!", 2.5f)
+        if (plugged) { burst(Spark.STAR, 7); anim.feel(Mood.EXCITED, 4f); anim.act(Act.HOP); say(tr("찌릿찌릿! 전기 맛있다!"), 3.5f); sound(Sfx.COIN) }
+        else say(tr("배터리 배불러!"), 2.5f)
     }
 
-    fun lowBattery() { if (!pet.sleeping && big == null) { anim.feel(Mood.SAD, 5f); say("폰이 배고프대. 밥 좀 꽂아 줘…", 5f) } }
+    fun lowBattery() { if (!pet.sleeping && big == null) { anim.feel(Mood.SAD, 5f); say(tr("폰이 배고프대. 밥 좀 꽂아 줘…"), 5f) } }
 
     fun music(on: Boolean) {
         if (on == music) return
         music = on
-        if (on && !pet.sleeping && big == null) { say("오, 이 노래 좋다!", 3f); anim.feel(Mood.HAPPY, 4f) }
+        if (on && !pet.sleeping && big == null) { say(tr("오, 이 노래 좋다!"), 3f); anim.feel(Mood.HAPPY, 4f) }
     }
 
-    fun keyboard(up: Boolean) { if (up && mode == Mode.STAND && !pet.sleeping && random.nextInt(3) == 0) say(listOf("누구한테 써?", "키보드 폭신해!", "나도 칠래! ㅁㄴㅇㄹ").random(random), 2.5f) }
+    fun keyboard(up: Boolean) { if (up && mode == Mode.STAND && !pet.sleeping && random.nextInt(3) == 0) say(listOf(tr("누구한테 써?"), tr("키보드 폭신해!"), tr("나도 칠래! ㅁㄴㅇㄹ")).random(random), 2.5f) }
 
     /** 한밤중에 오래 가만히 두면 스스로 잔다. */
-    fun night() { if (untouched > 240f && mode == Mode.STAND && !pet.sleeping) (PetEngine.sleep(pet) as? PetEngine.Result.Ok)?.let { change(it.state); say("먼저 잘게… 너도 일찍 자…", 5f) } }
+    fun night() { if (untouched > 240f && mode == Mode.STAND && !pet.sleeping) (PetEngine.sleep(pet) as? PetEngine.Result.Ok)?.let { change(it.state); say(tr("먼저 잘게… 너도 일찍 자…"), 5f) } }
 
     fun tick() = change(PetEngine.tick(pet, host.now()))
 
@@ -309,12 +314,12 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         untouched = 0f
         if (menu) { menu = false; return }
         when (mode) {
-            Mode.PEEK -> { mode = Mode.FREE; vx = (width / 2 - x).sign * 260f; vy = -300f; say("까꿍!", 2f); sound(Sfx.CHIRP); return }
+            Mode.PEEK -> { mode = Mode.FREE; vx = (width / 2 - x).sign * 260f; vy = -300f; say(tr("까꿍!"), 2f); sound(Sfx.CHIRP); return }
             Mode.STUCK -> { stuckFor = 0f; return }
             Mode.FLOAT -> { popBalloon(); return }
             else -> Unit
         }
-        if (pet.sleeping) { say("음냐… 5분만…", 2f); anim.poke(); return }
+        if (pet.sleeping) { say(tr("음냐… 5분만…"), 2f); anim.poke(); return }
         taps = if (tapAge < 0.7f) taps + 1 else 1
         tapAge = 0f
         anim.poke()
@@ -336,7 +341,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     private fun kiss() {
         bubble = null
         val u = min(width, height * 0.6f) / 175f
-        big = Big(Spot(footX, footY, scale), Spot(width / 2, height * 0.5f + petShape(pet.stage).height * u * 0.46f, u), angle, 0.4f, 1.0f, 0.45f, 0f, true) { mode = Mode.FREE; say(listOf("히히. 자국 남았다!", "좋아해!", "유리창 차가워!").random(random), 3f) }
+        big = Big(Spot(footX, footY, scale), Spot(width / 2, height * 0.5f + petShape(pet.stage).height * u * 0.46f, u), angle, 0.4f, 1.0f, 0.45f, 0f, true) { mode = Mode.FREE; say(listOf(tr("히히. 자국 남았다!"), tr("좋아해!"), tr("유리창 차가워!")).random(random), 3f) }
         sound(Sfx.CHIRP)
     }
 
@@ -371,7 +376,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     fun stageUp() {
         val s = stroke ?: return
         stroke = null
-        val d = DoodleReader.read(s, 44f) ?: run { say("조금만 더 크게 그려 줘!", 2.5f); return }
+        val d = DoodleReader.read(s, 44f) ?: run { say(tr("조금만 더 크게 그려 줘!"), 2.5f); return }
         drawing = false
         make(d, s)
     }
@@ -385,22 +390,22 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
             Item.SNACK -> if (awake()) {
                 val f = pet.favorite.takeIf { pet.favoriteFound && it.price <= pet.coins } ?: Food.entries.filter { it.price <= pet.coins }.random(random)
                 when ((PetEngine.feed(pet, f) as? PetEngine.Result.No)?.why) {
-                    null -> { drop(); toy = Toy(ToyKind.SNACK, clear(x), y, 20f, 0, f).also(::above); say("간식이다!", 1.6f) }
-                    PetEngine.Refusal.FULL -> { say("배가 빵빵해. 더는 못 먹어…", 2.5f); anim.refuse() }
-                    else -> say("지금은 못 먹어…", 2.5f)
+                    null -> { drop(); toy = Toy(ToyKind.SNACK, clear(x), y, 20f, 0, f).also(::above); say(tr("간식이다!"), 1.6f) }
+                    PetEngine.Refusal.FULL -> { say(tr("배가 빵빵해. 더는 못 먹어…"), 2.5f); anim.refuse() }
+                    else -> say(tr("지금은 못 먹어…"), 2.5f)
                 }
             }
         }
     }
 
-    private fun awake(): Boolean { if (pet.sleeping) say("쿨… 음냐… 내일 놀자…", 2.5f); return !pet.sleeping }
+    private fun awake(): Boolean { if (pet.sleeping) say(tr("쿨… 음냐… 내일 놀자…"), 2.5f); return !pet.sleeping }
 
     private fun hide() {
         drop()
         mode = Mode.PEEK
         goal = null
         peekX = if (x < width / 2) left - half * 0.25f else right + half * 0.25f
-        say("없다고 해 줘. 톡 치면 나올게!", 2.2f)
+        say(tr("없다고 해 줘. 톡 치면 나올게!"), 2.2f)
     }
 
     // ---- 크레용 ----
@@ -414,7 +419,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         val size = max(s.maxOf { it.x } - s.minOf { it.x }, s.maxOf { it.y } - s.minOf { it.y }) / 2
         sound(if (first) Sfx.GROW else Sfx.COIN)
         repeat(10) { glints += Glint(cx, cy, (random.nextFloat() - 0.5f) * 420f, (random.nextFloat() - 0.7f) * 420f, 7f + random.nextFloat() * 7f) }
-        if (first) say("${Korean.i(d.label)} ${Korean.i(d.becomes)} 됐다! 코인 ${PetEngine.DOODLE_GIFT}개!", 3.5f)
+        if (first) say(tr("{0} {1} 됐다! 코인 {2}개!", Korean.i(d.label), Korean.i(d.becomes), PetEngine.DOODLE_GIFT), 3.5f)
         when (d) {
             Doodle.LINE -> slide(s, color)
             Doodle.CIRCLE -> toy = Toy(ToyKind.BALL, cx, cy, size.coerceIn(20f, 40f), color)
@@ -464,7 +469,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     private fun popBalloon() {
         val t = toy
         if (t?.kind == ToyKind.BALLOON) { repeat(9) { glints += Glint(t.x, t.y, (random.nextFloat() - 0.5f) * 500f, (random.nextFloat() - 0.5f) * 500f, 9f) }; toy = null; sound(Sfx.OUCH) }
-        if (mode == Mode.FLOAT) { mode = Mode.FREE; calmDown(); say("앗!", 1.2f) }
+        if (mode == Mode.FLOAT) { mode = Mode.FREE; calmDown(); say(tr("앗!"), 1.2f) }
     }
 
     // ---- 장난감을 만질 때 ----
@@ -487,7 +492,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         mode = Mode.FREE; calmDown()
         vx = -downX * 820f; vy = -downY * 820f
         repeat(8) { glints += Glint(t.x, t.y, (random.nextFloat() - 0.5f) * 460f, (random.nextFloat() - 0.8f) * 460f, 8f) }
-        say("짜잔! 놀랐지?", 2.5f)
+        say(tr("짜잔! 놀랐지?"), 2.5f)
         anim.feel(Mood.EXCITED, 3f)
         sound(Sfx.GROW)
     }
@@ -571,8 +576,8 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         stuckFor = 1.5f
         sound(Sfx.OUCH); anim.bump(3.2f)
         when {
-            fling == Fling.BANK -> say(listOf("통, 통… 철썩!", "계산대로야!", "여기가 내 자리!").random(random), 1.8f)
-            else -> say(listOf("철썩!", "찰싹! 모찌라서 붙어!", "꾸엑!").random(random), 1.6f)
+            fling == Fling.BANK -> say(listOf(tr("통, 통… 철썩!"), tr("계산대로야!"), tr("여기가 내 자리!")).random(random), 1.8f)
+            else -> say(listOf(tr("철썩!"), tr("찰싹! 모찌라서 붙어!"), tr("꾸엑!")).random(random), 1.6f)
         }
     }
 
@@ -587,7 +592,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         spin = -spin * 0.9f
         anim.bump(2.2f); sound(Sfx.POP)
         repeat(3) { glints += Glint(x + nx * half, y + ny * half, -nx * 160f + (random.nextFloat() - 0.5f) * 260f, -ny * 160f + (random.nextFloat() - 0.5f) * 260f, 5f + random.nextFloat() * 5f) }
-        if (fling == Fling.BILLIARD && bounces <= 0) { calmDown(); vx *= 0.45f; vy *= 0.45f; dizzy = max(dizzy, 2f); say(listOf("띠용… 세상이 돌아…", "나 공 아니야! 근데 재밌다!", "몇 번 튕겼게?").random(random), 2.4f) }
+        if (fling == Fling.BILLIARD && bounces <= 0) { calmDown(); vx *= 0.45f; vy *= 0.45f; dizzy = max(dizzy, 2f); say(listOf(tr("띠용… 세상이 돌아…"), tr("나 공 아니야! 근데 재밌다!"), tr("몇 번 튕겼게?")).random(random), 2.4f) }
     }
 
     private fun free(dt: Float) {
@@ -638,7 +643,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     private fun land(nx: Float, ny: Float) {
         mode = Mode.PERCH; stuckX = nx; stuckY = ny; vx = 0f; vy = 0f; spin = 0f; coil = 0f
         sound(Sfx.POP)
-        say("하나, 둘…", 0.75f)
+        say(tr("하나, 둘…"), 0.75f)
     }
 
     /** 두 발로 벽을 딛고 버티며 웅크린다. 미끄러지지 않고, 힘이 다 모이면 뛰어오른다. */
@@ -661,7 +666,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         leap = Leap(x, y, rightX * along + downX * deep, rightY * along + downY * deep, floorAngle, 0.85f, 130f, a0, turn + way * 360f) {
             mode = Mode.STAND; calmDown(); proud = 1.7f; rest = 2.2f
             anim.bump(3.4f); anim.feel(Mood.EXCITED, 2.5f); burst(Spark.STAR, 6); sound(Sfx.COIN)
-            say(listOf("짜잔! 벽 차기!", "착지 성공! 봤지?", "닌자 몽글!").random(random), 2f)
+            say(listOf(tr("짜잔! 벽 차기!"), tr("착지 성공! 봤지?"), tr("닌자 몽글!")).random(random), 2f)
         }
     }
 
@@ -671,7 +676,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         mode = Mode.ROLL; vx = 0f; vy = 0f
         rollV = way * speed.coerceIn(700f, 1_300f)
         anim.bump(1.6f)
-        say(listOf("데굴데굴~", "구른다아아!").random(random), 1.6f)
+        say(listOf(tr("데굴데굴~"), tr("구른다아아!")).random(random), 1.6f)
     }
 
     /** 바닥을 구르다 벽에 닿으면 되돌아 구르고, 느려지면 일어난다. */
@@ -733,7 +738,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
             quiet = 100f + random.nextFloat() * 80f
             // 다른 사람이 화면을 볼 수 있으므로 기억하는 이야기는 밖에서 꺼내지 않는다.
             val r = when (pet.mood) {
-                Mood.SAD, Mood.SULKY -> if (pet.fullness < 20f) "배에서 꼬르륵…" to Act.NONE else "나랑 놀아 줘…" to Act.NONE
+                Mood.SAD, Mood.SULKY -> if (pet.fullness < 20f) tr("배에서 꼬르륵…") to Act.NONE else tr("나랑 놀아 줘…") to Act.NONE
                 else -> pet.lines.outside.firstOrNull()?.let { line ->
                     change(pet.copy(lines = pet.lines.copy(outside = pet.lines.outside.drop(1))))
                     line to Act.WIGGLE
@@ -792,8 +797,8 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
 
     private fun ate() {
         when (eatingToy) {
-            ToyKind.RICE -> { say("그림의 떡이었어… 크레용 맛이야!", 3.5f); anim.feel(Mood.SULKY, 3f); anim.refuse() }
-            else -> say(listOf("냠! 맛있다!", "바깥에서 먹으니까 더 맛있어!", "볼이 행복해.").random(random), 2.5f)
+            ToyKind.RICE -> { say(tr("그림의 떡이었어… 크레용 맛이야!"), 3.5f); anim.feel(Mood.SULKY, 3f); anim.refuse() }
+            else -> say(listOf(tr("냠! 맛있다!"), tr("바깥에서 먹으니까 더 맛있어!"), tr("볼이 행복해.")).random(random), 2.5f)
         }
         eatingToy = null
     }
@@ -811,7 +816,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
                 t.y -= downY * 46f * dt; t.x -= downX * 46f * dt; t.spin += 90f * dt
                 if (t.age > 1.3f) {
                     repeat(26) { val a = random.nextFloat() * 6.283f; val v = 160f + random.nextFloat() * 460f; glints += Glint(t.x, t.y, cos(a) * v, sin(a) * v - downY * 160f, 8f + random.nextFloat() * 12f) }
-                    toy = null; anim.celebrate(); say("소원 빌었어? 나는 빌었어!", 3f); sound(Sfx.GROW)
+                    toy = null; anim.celebrate(); say(tr("소원 빌었어? 나는 빌었어!"), 3f); sound(Sfx.GROW)
                 }
             }
             else -> {
@@ -866,8 +871,8 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         angle = turnTo(angle, floorAngle + (sideways * 0.035f).coerceIn(-48f, 48f), 12f, dt)
         shakeAge += dt
         if (abs(sideways) > 420f && sideways.sign != lastWay) { lastWay = sideways.sign; if (shakeAge > 0.6f) shakes = 0; shakeAge = 0f; shakes++ }
-        if (shakes == 4 && bubble == null) { say("간지러워! 꺄하하!", 2f); anim.feel(Mood.EXCITED, 2f) }
-        if (shakes >= 9) { shakes = 0; dizzy = 3f; say("그만, 어지러워…", 2.5f); sound(Sfx.OUCH) }
+        if (shakes == 4 && bubble == null) { say(tr("간지러워! 꺄하하!"), 2f); anim.feel(Mood.EXCITED, 2f) }
+        if (shakes >= 9) { shakes = 0; dizzy = 3f; say(tr("그만, 어지러워…"), 2.5f); sound(Sfx.OUCH) }
     }
 
     private fun ride(dt: Float) {
@@ -893,7 +898,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
             vx = n.x * rideV - downX * 120f; vy = n.y * rideV - downY * 120f
             l.fade = 0f
             sound(Sfx.CHIRP)
-            if (abs(turned) > 300f) { say("한 바퀴 돌았어! 봤어?", 3f); dizzy = 1.2f } else if (bubble == null) say(if (rideV > 500f) "슈우웅! 또 그려 줘!" else "산책로 좋다!", 2.5f)
+            if (abs(turned) > 300f) { say(tr("한 바퀴 돌았어! 봤어?"), 3f); dizzy = 1.2f } else if (bubble == null) say(if (rideV > 500f) tr("슈우웅! 또 그려 줘!") else tr("산책로 좋다!"), 2.5f)
         }
     }
 
@@ -946,7 +951,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         pet = PetEngine.settleForm(p)
         sync()
         host.save(pet)
-        if (grew) { anim.celebrate(); say("나 방금 자랐어! 집에 가서 보여 줄게!", 5f); sound(Sfx.GROW) }
+        if (grew) { anim.celebrate(); say(tr("나 방금 자랐어! 집에 가서 보여 줄게!"), 5f); sound(Sfx.GROW) }
     }
 
     private fun sync() {

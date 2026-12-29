@@ -18,6 +18,7 @@ import com.kokomasoft.mongle.art.picture
 import com.kokomasoft.mongle.core.PetEngine
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.RoomTheme
+import com.kokomasoft.mongle.core.tr
 import com.kokomasoft.mongle.ui.drawHomeDoor
 
 /** 홈 화면에 사는 펫. 30분마다, 그리고 앱에서 모습이 바뀔 때 다시 그린다. */
@@ -44,14 +45,14 @@ class PetWidget : AppWidgetProvider() {
         }
 
         private fun line(p: PetState) = when {
-            RoamService.live != null -> "나 밖에 나왔어! 여기야!"
-            p.trip != null -> "${p.trip.place.label} 여행 중"
-            p.sleeping -> "쿨쿨… 음냐…"
-            p.fullness < 25f -> "배에서 꼬르륵…"
-            p.clean < 22f -> "씻고 싶어!"
-            p.joy < 28f -> "나랑 놀자!"
-            p.energy < 18f -> "하암, 졸려…"
-            else -> listOf("보고 싶었어!", "히히, 여기야!", "오늘도 힘내!", "나 여기 있어")[Math.floorMod(p.today.hashCode() + p.events.size, 4)]
+            RoamService.live != null -> tr("나 밖에 나왔어! 여기야!")
+            p.trip != null -> tr("{0} 여행 중", p.trip.place.label)
+            p.sleeping -> tr("쿨쿨… 음냐…")
+            p.fullness < 25f -> tr("배에서 꼬르륵…")
+            p.clean < 22f -> tr("씻고 싶어!")
+            p.joy < 28f -> tr("나랑 놀자!")
+            p.energy < 18f -> tr("하암, 졸려…")
+            else -> listOf(tr("보고 싶었어!"), tr("히히, 여기야!"), tr("오늘도 힘내!"), tr("나 여기 있어"))[Math.floorMod(p.today.hashCode() + p.events.size, 4)]
         }
 
         private fun wall(r: RoomTheme) = when (r) {
@@ -70,11 +71,11 @@ class PetWidget : AppWidgetProvider() {
                 if (t.trip != null && now >= t.trip.backAt) null to t else t to t
             }
             if (p == null) {
-                views.setTextViewText(R.id.line, "알이 기다리고 있어요")
+                views.setTextViewText(R.id.line, tr("알이 기다리고 있어요"))
                 views.setImageViewResource(R.id.pet, R.drawable.ic_launcher_foreground)
             } else {
                 val pet = p.second
-                views.setTextViewText(R.id.line, if (p.first == null) "다녀왔어! 엽서 볼래?" else line(pet))
+                views.setTextViewText(R.id.line, if (p.first == null) tr("다녀왔어! 엽서 볼래?") else line(pet))
                 views.setImageViewBitmap(R.id.pet, portrait(if (p.first == null) pet.copy(trip = null) else pet))
                 views.setInt(R.id.root, "setBackgroundResource", wall(pet.room))
                 views.setContentDescription(R.id.root, "${pet.name}. ${line(pet)}")

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Mongle</string>
+    <string name="widget_hello">मैं यहीं हूँ</string>
+    <string name="widget_about">ऐप खोले बिना पेट का मूड और रूप देखें।</string>
+</resources>

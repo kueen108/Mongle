@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Mongle</string>
+    <string name="widget_hello">我就在這裡</string>
+    <string name="widget_about">不開啟應用程式也能看到寵物的心情和樣子。</string>
+</resources>

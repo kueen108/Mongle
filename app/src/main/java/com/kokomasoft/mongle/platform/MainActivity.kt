@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.kokomasoft.mongle.R
+import com.kokomasoft.mongle.core.Words
+import com.kokomasoft.mongle.core.tr
 import com.kokomasoft.mongle.ui.GameModel
 import com.kokomasoft.mongle.ui.MongleApp
 
@@ -49,10 +51,11 @@ class MainActivity : ComponentActivity() {
     private val place = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(chosen) }
     private val file = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(chosen) }
 
-    private fun pick(show: () -> Unit) = try { show() } catch (e: ActivityNotFoundException) { Toast.makeText(this, "파일을 고르는 앱이 없어요.", Toast.LENGTH_SHORT).show() }
+    private fun pick(show: () -> Unit) = try { show() } catch (e: ActivityNotFoundException) { Toast.makeText(this, tr("파일을 고르는 앱이 없어요."), Toast.LENGTH_SHORT).show() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Tongue.settle(this)
         val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         vm.device.askNotifications = {
@@ -77,7 +80,8 @@ class MainActivity : ComponentActivity() {
         vm.device.pickFile = { then -> chosen = then; pick { file.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) } }
         if (savedInstanceState == null) vm.device.sendLeftReports()
         vm.device.stepAside = { moveTaskToBack(true) }
-        val font = FontFamily(Font(R.font.jua))
+        vm.device.redraw = ::recreate
+        val font = FontFamily(Font(fontFile(Words.lang)))
         setContent {
             val m = vm.game
             val busy = m.welcome || m.panel != null || m.playing != null || m.postcard != null || m.hatching || m.foam != null || m.grewTo != null
@@ -102,6 +106,7 @@ class MainActivity : ComponentActivity() {
         vm.device.returnHere = {}
         vm.device.sendTo = {}
         vm.device.stepAside = {}
+        vm.device.redraw = {}
         vm.device.pickPlace = { _, _ -> }
         vm.device.pickFile = {}
         super.onDestroy()

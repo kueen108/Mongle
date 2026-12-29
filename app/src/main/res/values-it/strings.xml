@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Mongle</string>
+    <string name="widget_hello">Io sono qui</string>
+    <string name="widget_about">Vedi umore e aspetto del tuo cucciolo senza aprire l\'app.</string>
+</resources>

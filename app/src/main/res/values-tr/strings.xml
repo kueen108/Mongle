@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Mongle</string>
+    <string name="widget_hello">Ben buradayım</string>
+    <string name="widget_about">Uygulamayı açmadan dostunun keyfini ve hâlini gör.</string>
+</resources>

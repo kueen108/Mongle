@@ -2,7 +2,7 @@ package com.kokomasoft.mongle.core
 
 enum class Slot { HAT, NECK, FACE }
 
-enum class Accessory(val slot: Slot, val label: String, val price: Int) {
+enum class Accessory(val slot: Slot, private val ko: String, val price: Int) {
     SPROUT(Slot.HAT, "새싹", 30),
     RIBBON(Slot.HAT, "빨간 리본", 50),
     FLOWER(Slot.HAT, "데이지", 60),
@@ -22,9 +22,12 @@ enum class Accessory(val slot: Slot, val label: String, val price: Int) {
     SUNGLASSES(Slot.FACE, "멋쟁이 선글라스", 130),
     HEARTS(Slot.FACE, "하트 안경", 150),
     NIGHTCAP(Slot.HAT, "잠자리 모자", 0),
+    ;
+
+    val label get() = tr(ko)
 }
 
-enum class Food(val label: String, val price: Int, val fill: Float, val joy: Float) {
+enum class Food(private val ko: String, val price: Int, val fill: Float, val joy: Float) {
     ONIGIRI("주먹밥", 0, 22f, 2f),
     MILK("우유", 4, 14f, 5f),
     CARROT("당근", 5, 18f, 4f),
@@ -33,12 +36,18 @@ enum class Food(val label: String, val price: Int, val fill: Float, val joy: Flo
     COOKIE("쿠키", 10, 12f, 13f),
     HONEY("꿀단지", 12, 20f, 14f),
     CAKE("조각 케이크", 18, 26f, 20f),
+    ;
+
+    val label get() = tr(ko)
 }
 
-enum class RoomTheme(val label: String, val price: Int) {
+enum class RoomTheme(private val ko: String, val price: Int) {
     PEACH("복숭아 방", 0),
     MINT("민트 숲 방", 150),
     LAVENDER("라벤더 별 방", 250),
     OCEAN("파도 소리 방", 320),
     COCOA("코코아 방", 400),
+    ;
+
+    val label get() = tr(ko)
 }

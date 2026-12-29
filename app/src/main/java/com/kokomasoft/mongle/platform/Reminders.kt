@@ -19,6 +19,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.kokomasoft.mongle.R
 import com.kokomasoft.mongle.core.PetEngine
+import com.kokomasoft.mongle.core.tr
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -63,9 +64,9 @@ class ReminderWorker(context: Context, params: WorkerParameters) : Worker(contex
         val p = PetEngine.tick(saved, now)
         val text = when {
             p.sleeping || p.trip != null -> return Result.success()
-            p.fullness < 25f -> "배에서 꼬르륵 소리가 나요. 맘마…"
-            p.clean < 22f -> "조금 꼬질꼬질해졌어요. 씻겨 주세요!"
-            p.joy < 28f -> "심심해서 데굴데굴 구르고 있어요."
+            p.fullness < 25f -> tr("배에서 꼬르륵 소리가 나요. 맘마…")
+            p.clean < 22f -> tr("조금 꼬질꼬질해졌어요. 씻겨 주세요!")
+            p.joy < 28f -> tr("심심해서 데굴데굴 구르고 있어요.")
             else -> return Result.success()
         }
         if (notify(c, 1, p.name, text)) prefs.edit().putLong("last", now).apply()
@@ -78,7 +79,7 @@ class TripWorker(context: Context, params: WorkerParameters) : Worker(context, p
     override fun doWork(): Result {
         val p = PetStore(applicationContext).load() ?: return Result.success()
         val trip = p.trip
-        if (trip != null && p.settings.notify) notify(applicationContext, 3, p.name, "${trip.place.label}에서 돌아왔어요. 엽서를 써 왔대요!")
+        if (trip != null && p.settings.notify) notify(applicationContext, 3, p.name, tr("{0}에서 돌아왔어요. 엽서를 써 왔대요!", trip.place.label))
         return Result.success()
     }
 }
@@ -88,7 +89,7 @@ private fun notify(c: Context, id: Int, title: String, text: String): Boolean {
     if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
 
     c.getSystemService(NotificationManager::class.java)
-        .createNotificationChannel(NotificationChannel("care", "돌봄 알림", NotificationManager.IMPORTANCE_DEFAULT))
+        .createNotificationChannel(NotificationChannel("care", tr("돌봄 알림"), NotificationManager.IMPORTANCE_DEFAULT))
     val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     NotificationManagerCompat.from(c).notify(
         id,
