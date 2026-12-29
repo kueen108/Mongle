@@ -77,15 +77,52 @@ class RoamTest {
         }
     }
 
-    @Test fun `세게 던지면 벽에 붙었다가 미끄러져 내려온다`() {
-        val r = out()
-        r.throwTo(28f, -26f)
-        var stuck = false
-        r.run(1f) { if (it.mode == Roam.Mode.STUCK) stuck = true }
-        assertTrue(stuck)
-        r.run(6f)
-        assertEquals(840f, r.footY, 60f)
-        assertTrue(r.mode == Roam.Mode.STAND || r.mode == Roam.Mode.FREE)
+    /** 한 번 던져서 끝날 때까지 지켜본다: 벌어진 일, 튕긴 횟수, 벽에 붙은 횟수, 구른 시간. */
+    private class Show(val fling: Roam.Fling, val caroms: Int, val sticks: Int, val rolled: Boolean)
+
+    private fun Roam.watch(dx: Float, dy: Float, w: Float = 400f, h: Float = 860f): Show {
+        throwTo(dx, dy)
+        val f = fling!!
+        var caroms = 0; var sticks = 0; var rolled = false
+        var left = bounces; var before = mode
+        run(9f) {
+            assertTrue("$f ${it.x},${it.y}", it.x in 0f..w && it.y in 0f..h)
+            if (f == Roam.Fling.BILLIARD || f == Roam.Fling.BANK) { if (it.bounces < left) caroms++ ; left = it.bounces }
+            if (it.mode == Roam.Mode.STUCK && before != Roam.Mode.STUCK) sticks++
+            if (it.mode == Roam.Mode.ROLL) rolled = true
+            before = it.mode
+        }
+        assertNull("$f", fling)
+        assertTrue("$f $mode", mode == Roam.Mode.STAND || mode == Roam.Mode.FREE)
+        return Show(f, caroms, sticks, rolled)
+    }
+
+    @Test fun `던질 때마다 다른 일이 벌어지고 늘 화면 안에서 끝난다`() {
+        val shows = (1..12).flatMap { seed ->
+            val r = out(seed = seed)
+            listOf(28f to -26f, -30f to -10f, 6f to -34f, -26f to -20f, 30f to 4f).map { (dx, dy) -> r.watch(dx, dy) }.also { all ->
+                all.zipWithNext { a, b -> assertTrue(a.fling != b.fling) }
+            }
+        }.groupBy { it.fling }
+        assertEquals(Roam.Fling.entries.toSet(), shows.keys)
+        shows.getValue(Roam.Fling.STICK).let { all -> assertTrue(all.all { it.sticks <= 1 } && all.count { it.sticks == 1 } > all.size / 2) }
+        shows.getValue(Roam.Fling.BILLIARD).forEach { assertTrue("${it.caroms}", it.caroms >= 5 && it.sticks == 0) }
+        shows.getValue(Roam.Fling.BANK).forEach { assertTrue("${it.caroms}", it.caroms >= 2 && it.sticks == 1) }
+        shows.getValue(Roam.Fling.KICK).let { all -> assertTrue("${all.map { it.sticks }}", all.count { it.sticks == 2 } > all.size / 2) }
+        shows.getValue(Roam.Fling.ROLL).forEach { assertTrue(it.rolled && it.sticks == 0) }
+    }
+
+    @Test fun `기울인 채 던지거나 던진 사이에 접어도 화면 안에 남는다`() {
+        for (seed in 1..10) for (way in listOf(1f to 0f, 0f to -1f, -1f to 0f)) {
+            val r = out(seed = seed)
+            r.gravity(way.first, way.second); r.run(2f)
+            r.watch(-way.first * 30f + way.second * 12f, -way.second * 30f + way.first * 12f)
+            r.gravity(0f, 1f); r.unfold(true); r.run(2f)
+            r.throwTo(28f, -20f); r.run(0.1f * seed)
+            r.unfold(false)
+            r.run(9f) { assertTrue(it.x in 0f..400f && it.y in 0f..860f) }
+            assertNull(r.fling)
+        }
     }
 
     @Test fun `기울인 쪽이 바닥이 된다`() {
@@ -103,6 +140,50 @@ class RoamTest {
         r.world(400f, 860f, 0f, 0f, 400f, 560f)
         r.run(3f)
         assertTrue(r.footY <= 562f)
+    }
+
+    /** 오른쪽 벽 앞에 데려다 놓는다. */
+    private fun Roam.walkRight() { grab(x, y); drag(680f, 700f); run(1f); release(); run(1f); assertTrue("$x", x > 600f) }
+
+    /** 접은 화면(400x860)과 펼친 화면(740x830)을 오간다. */
+    private fun Roam.unfold(open: Boolean) = if (open) world(740f, 830f, 0f, 0f, 740f, 810f) else world(400f, 860f, 0f, 0f, 400f, 840f)
+
+    @Test fun `접고 펼쳐도 화면 안에 남는다`() {
+        val r = out()
+        repeat(4) { i ->
+            val wide = i % 2 == 0
+            r.unfold(wide); r.run(2f)
+            val w = if (wide) 740f else 400f
+            assertTrue("${r.x}", r.x in 20f..w - 20f)
+            assertEquals(if (wide) 810f else 840f, r.footY, 4f)
+            if (wide) { r.throwTo(30f, -6f); r.run(9f); r.walkRight(); assertTrue(r.x > 400f) }
+        }
+    }
+
+    @Test fun `가장자리에 숨은 채 접으면 새 가장자리로 옮겨 숨는다`() {
+        val r = out()
+        r.unfold(true); r.run(1f)
+        r.throwTo(30f, -6f); r.run(9f); r.walkRight()
+        r.press(); r.menuSpot(Roam.Item.HIDE).let { r.stageDown(it.x, it.y) }; r.run(2f)
+        assertEquals(Roam.Mode.PEEK, r.mode)
+        assertTrue(r.x > 740f)
+        r.unfold(false); r.run(1f)
+        assertTrue("${r.x}", r.x in 400f..400f + r.half)
+        r.tap(); r.run(2f)
+        assertTrue("${r.x}", r.x in 20f..380f)
+    }
+
+    @Test fun `집으로 가는 길에 접어도 집에 도착한다`() {
+        for (after in listOf(0.3f, 0.9f, 1.4f)) {
+            val r = out()
+            r.unfold(true); r.throwTo(30f, -6f); r.run(9f); r.walkRight()
+            r.leave(); r.run(after)
+            r.unfold(false)
+            // 이미 들어간 뒤라면 문은 옛 자리에서 곧 닫힌다.
+            if (r.shrink > 0f) assertTrue("$after ${r.door!!.x}", r.door!!.x in 0f..400f)
+            r.run(5f)
+            assertTrue(host.gone); host.gone = false
+        }
     }
 
     @Test fun `그린 선을 끝까지 타고 내려온다`() {

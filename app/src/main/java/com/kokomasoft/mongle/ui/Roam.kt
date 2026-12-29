@@ -46,7 +46,20 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         fun gone()
     }
 
-    enum class Mode { FREE, STAND, STUCK, HELD, LEAP, RIDE, FLOAT, BOXED, PEEK }
+    enum class Mode { FREE, STAND, STUCK, ROLL, HELD, LEAP, RIDE, FLOAT, BOXED, PEEK }
+    /** 세게 던졌을 때 벌어지는 일. 같은 일이 두 번 이어지지 않는다. */
+    enum class Fling(val weight: Int) {
+        /** 처음 닿은 벽에 철썩 붙는다. */
+        STICK(3),
+        /** 당구공처럼 사방에 튕기다가 힘이 빠지면 떨어진다. */
+        BILLIARD(3),
+        /** 몇 번 튕긴 다음 벽에 붙는다. */
+        BANK(3),
+        /** 벽을 차고 반대쪽 벽으로 날아가 붙는다. */
+        KICK(2),
+        /** 바닥에 떨어져 데굴데굴 구른다. */
+        ROLL(2),
+    }
     enum class Item(val label: String) { CRAYON("크레용"), SNACK("간식"), HIDE("숨기"), HOME("집으로") }
     enum class ToyKind { BALL, BALLOON, BOX, RICE, SNACK, STAR }
 
@@ -88,6 +101,12 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     var angle = 0f; private set
     private var vx = 0f; private var vy = 0f
     private var thrown = false
+    /** 이번에 던져서 벌어지는 일과 남은 튕기기. */
+    var fling: Fling? = null; private set
+    var bounces = 0; private set
+    private var lastFling: Fling? = null
+    private var flung = 0f
+    private var spin = 0f
     private var stuckX = 0f; private var stuckY = 0f; private var stuckFor = 0f
     private var flat = 0f
     private var fingerX = 0f; private var fingerY = 0f; private var gripX = 0f; private var gripY = 0f
@@ -151,8 +170,26 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     init { sync() }
 
     fun world(w: Float, h: Float, l: Float, t: Float, r: Float, b: Float) {
+        val across = w / width; val down = h / height
+        val folded = abs(w - width) > 1f || abs(h - height) > 1f
         width = w; height = h; left = l; top = t; right = r; bottom = b
+        if (folded) refit(across, down)
         x = x.coerceIn(l, r); y = y.coerceIn(t, b)
+    }
+
+    /** 접거나 펼치거나 돌려서 화면 크기가 바뀌었다. 화면에서 차지하던 자리의 비율을 지켜 옮기고, 옛 화면에 맞춰 둔 목적지는 버린다. */
+    private fun refit(across: Float, down: Float) {
+        x *= across; y *= down
+        toy?.let { it.x = (it.x * across).coerceIn(left + it.r, right - it.r); it.y = (it.y * down).coerceIn(top + it.r, bottom - it.r) }
+        goal = null; line = null; stroke = null; menu = false; print = 0f; glints.clear()
+        when (mode) {
+            Mode.PEEK -> { peekX = if (peekX > width / across / 2) right + half * 0.25f else left - half * 0.25f; x = peekX }
+            Mode.LEAP, Mode.RIDE, Mode.STUCK, Mode.ROLL -> { leap = null; mode = Mode.FREE; calmDown(); vx = 0f; vy = 0f }
+            else -> Unit
+        }
+        big?.let { if (it.kiss) { big = null; it.end() } }
+        // 문 앞까지 가던 길이면 새 바닥에 문을 다시 놓는다. 이미 들어갔으면 그대로 닫힌다.
+        if (door != null && doorT < 190f) { placeDoor(); doorT = 0f; shrink = 1f }
     }
 
     /** 앱 화면에 서 있던 자리에서 그대로 튀어나온다. */
@@ -183,12 +220,16 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         drop()
         leaving = true
         wakeUp()
+        placeDoor()
+        doorT = 0f
+        say("나 먼저 집에 가 있을게!", 2f)
+    }
+
+    private fun placeDoor() {
         val way = if (dot(x, y) < (span().first + span().second) / 2) 1f else -1f
         val along = (dot(x, y) + way * 86f).coerceIn(span().first + 40f, span().second - 40f)
         val ground = edge(downX, downY) + x * downX + y * downY
         door = Pt(rightX * along + downX * ground, rightY * along + downY * ground)
-        doorT = 0f
-        say("나 먼저 집에 가 있을게!", 2f)
     }
 
     // ---- 폰에서 일어나는 일 ----
@@ -197,7 +238,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         if (dx == downX && dy == downY || big != null || leaving) return
         downX = dx; downY = dy
         goal = null
-        if (mode == Mode.STAND || mode == Mode.PEEK) { mode = Mode.FREE; thrown = false; anim.bump(-1.5f); if (dy < 0f && !pet.sleeping) say("으악, 천장으로 떨어진다!", 2.5f) }
+        if (mode == Mode.STAND || mode == Mode.PEEK) { mode = Mode.FREE; calmDown(); anim.bump(-1.5f); if (dy < 0f && !pet.sleeping) say("으악, 천장으로 떨어진다!", 2.5f) }
     }
 
     fun shaken() {
@@ -260,7 +301,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         val k = min(1f, 2600f / max(1f, speed))
         vx *= k; vy *= k
         thrown = speed > 900f
-        if (thrown) sound(Sfx.CHIRP)
+        if (thrown) { sound(Sfx.CHIRP); launch() }
     }
 
     fun tap() {
@@ -423,7 +464,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     private fun popBalloon() {
         val t = toy
         if (t?.kind == ToyKind.BALLOON) { repeat(9) { glints += Glint(t.x, t.y, (random.nextFloat() - 0.5f) * 500f, (random.nextFloat() - 0.5f) * 500f, 9f) }; toy = null; sound(Sfx.OUCH) }
-        if (mode == Mode.FLOAT) { mode = Mode.FREE; thrown = false; say("앗!", 1.2f) }
+        if (mode == Mode.FLOAT) { mode = Mode.FREE; calmDown(); say("앗!", 1.2f) }
     }
 
     // ---- 장난감을 만질 때 ----
@@ -443,7 +484,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         val t = toy ?: return
         toy = null
         x = t.x - downX * 20f; y = t.y - downY * 20f
-        mode = Mode.FREE; thrown = false
+        mode = Mode.FREE; calmDown()
         vx = -downX * 820f; vy = -downY * 820f
         repeat(8) { glints += Glint(t.x, t.y, (random.nextFloat() - 0.5f) * 460f, (random.nextFloat() - 0.8f) * 460f, 8f) }
         say("짜잔! 놀랐지?", 2.5f)
@@ -478,6 +519,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
             Mode.FREE -> free(dt)
             Mode.STAND -> stand(dt)
             Mode.STUCK -> stuck(dt)
+            Mode.ROLL -> roll(dt)
             Mode.HELD -> held(dt)
             Mode.LEAP -> leap?.let { l ->
                 l.t = min(1f, l.t + dt / l.seconds)
@@ -507,10 +549,55 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         door?.let { stepDoor(it, dt) }
     }
 
+    private fun launch() {
+        val f = generateSequence { Fling.entries.flatMap { k -> List(k.weight) { k } }.random(random) }.first { it != lastFling }
+        fling = f; lastFling = f; flung = 0f
+        bounces = when (f) { Fling.STICK -> 0; Fling.BILLIARD -> 5 + random.nextInt(4); Fling.BANK -> 2 + random.nextInt(3); Fling.KICK -> 1; Fling.ROLL -> 0 }
+        spin = when (f) { Fling.BILLIARD, Fling.BANK -> 620f; Fling.ROLL -> 0f; else -> 200f } * (vx * rightX + vy * rightY).let { if (it < 0f) -1f else 1f }
+        // 튕겨 다니려면 처음부터 기운이 넘쳐야 한다.
+        if (f == Fling.BILLIARD || f == Fling.BANK) boost(1_700f)
+    }
+
+    private fun boost(least: Float) { val v = hypot(vx, vy); if (v in 1f..least) { vx *= least / v; vy *= least / v } }
+
+    /** 던져서 벌어지던 일을 끝낸다. */
+    private fun calmDown() { thrown = false; fling = null; bounces = 0; spin = 0f }
+
+    private fun splat(nx: Float, ny: Float) {
+        mode = Mode.STUCK; stuckX = nx; stuckY = ny; vx = 0f; vy = 0f; spin = 0f
+        stuckFor = if (fling == Fling.KICK && bounces > 0) 0.45f else 1.5f
+        sound(Sfx.OUCH); anim.bump(3.2f)
+        when {
+            fling == Fling.KICK && bounces > 0 -> say(listOf("흡!", "간다!").random(random), 0.8f)
+            fling == Fling.KICK -> say(listOf("닌자 몽글!", "봤지? 벽 차기!").random(random), 1.8f)
+            fling == Fling.BANK -> say(listOf("통, 통… 철썩!", "계산대로야!", "여기가 내 자리!").random(random), 1.8f)
+            else -> say(listOf("철썩!", "찰싹! 모찌라서 붙어!", "꾸엑!").random(random), 1.6f)
+        }
+    }
+
+    /** 당구공처럼 벽에서 튕긴다. 바닥도 벽으로 친다. */
+    private fun carom(nx: Float, ny: Float, into: Float) {
+        bounces--
+        vx -= nx * into * 1.94f; vy -= ny * into * 1.94f
+        // 같은 두 벽 사이만 오가지 않게 살짝 비튼다.
+        val bend = (random.nextFloat() - 0.5f) * 420f
+        vx += ny * bend; vy += nx * bend
+        boost(1_250f)
+        spin = -spin * 0.9f
+        anim.bump(2.2f); sound(Sfx.POP)
+        repeat(3) { glints += Glint(x + nx * half, y + ny * half, -nx * 160f + (random.nextFloat() - 0.5f) * 260f, -ny * 160f + (random.nextFloat() - 0.5f) * 260f, 5f + random.nextFloat() * 5f) }
+        if (fling == Fling.BILLIARD && bounces <= 0) { calmDown(); vx *= 0.45f; vy *= 0.45f; dizzy = max(dizzy, 2f); say(listOf("띠용… 세상이 돌아…", "나 공 아니야! 근데 재밌다!", "몇 번 튕겼게?").random(random), 2.4f) }
+    }
+
     private fun free(dt: Float) {
-        vx += downX * GRAVITY * dt; vy += downY * GRAVITY * dt
+        val f = fling
+        if (f != null) { flung += dt; if (flung > 6f) calmDown() }
+        val caroming = f == Fling.BILLIARD || f == Fling.BANK
+        // 튕기는 동안에는 덜 가라앉아 화면을 넓게 돌아다닌다.
+        val pull = if (caroming) 0.25f else 1f
+        vx += downX * GRAVITY * pull * dt; vy += downY * GRAVITY * pull * dt
         x += vx * dt; y += vy * dt
-        angle = turnTo(angle, floorAngle, if (thrown) 5f else 10f, dt)
+        if (spin != 0f && fling != null) angle = (angle + spin * dt + 540f) % 360f - 180f else angle = turnTo(angle, floorAngle, if (thrown) 5f else 10f, dt)
         for ((nx, ny) in SIDES) {
             val gap = edge(nx, ny) - if (nx * downX + ny * downY == 0f) side else half
             if (gap >= 0f) continue
@@ -518,17 +605,53 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
             val into = vx * nx + vy * ny
             if (into <= 0f) continue
             val floor = nx == downX && ny == downY
-            if (thrown && into > 900f && !floor) {
-                mode = Mode.STUCK; stuckX = nx; stuckY = ny; stuckFor = 1.5f; vx = 0f; vy = 0f
-                sound(Sfx.OUCH); anim.bump(3.2f)
-                say(listOf("철썩!", "찰싹! 모찌라서 붙어!", "꾸엑!").random(random), 1.6f)
-                return
+            when (fling) {
+                Fling.BILLIARD -> { carom(nx, ny, into); return }
+                Fling.BANK -> if (bounces > 0 || floor) { carom(nx, ny, into); return } else { splat(nx, ny); return }
+                Fling.KICK -> if (!floor && nx * downX + ny * downY != 0f) {
+                    // 천장에서는 찰 데가 없으니 옆벽으로 튕겨 간다.
+                    val way = if (vx * rightX + vy * rightY < 0f) -1f else 1f
+                    vx = rightX * way * 1_200f + downX * 200f; vy = rightY * way * 1_200f + downY * 200f
+                    anim.bump(1.8f); sound(Sfx.POP); return
+                } else if (!floor && into > 250f) { splat(nx, ny); return }
+                Fling.STICK -> if (!floor && into > 700f) { splat(nx, ny); return }
+                Fling.ROLL -> if (floor && into < 640f) {
+                    val along = vx * rightX + vy * rightY
+                    startRoll(if (along < 0f) -1f else 1f, abs(along)); return
+                }
+                null -> Unit
             }
             if (floor) {
                 anim.bump((into / 420f).coerceIn(0.4f, 4.2f))
                 if (into > 640f) { vx -= nx * into * 1.34f; vy -= ny * into * 1.34f; sound(Sfx.POP); if (into > 2300f) dizzy = max(dizzy, 1.6f) }
-                else { vx -= nx * into; vy -= ny * into; mode = Mode.STAND; thrown = false; if (goal != null) { vx = 0f; vy = 0f } }
+                else { vx -= nx * into; vy -= ny * into; mode = Mode.STAND; calmDown(); if (goal != null) { vx = 0f; vy = 0f } }
             } else { vx -= nx * into * 1.5f; vy -= ny * into * 1.5f; anim.bump(1.4f); goal = null }
+        }
+    }
+
+    private var rollV = 0f
+
+    private fun startRoll(way: Float, speed: Float) {
+        mode = Mode.ROLL; vx = 0f; vy = 0f
+        rollV = way * speed.coerceIn(700f, 1_300f)
+        anim.bump(1.6f)
+        say(listOf("데굴데굴~", "구른다아아!").random(random), 1.6f)
+    }
+
+    /** 바닥을 구르다 벽에 닿으면 되돌아 구르고, 느려지면 일어난다. */
+    private fun roll(dt: Float) {
+        val gap = edge(downX, downY) - half
+        if (gap > 5f) { mode = Mode.FREE; calmDown(); vx = rightX * rollV; vy = rightY * rollV; return }
+        rollV *= exp(-0.75f * dt)
+        x += downX * gap + rightX * rollV * dt; y += downY * gap + rightY * rollV * dt
+        val (lo, hi) = span()
+        val at = dot(x, y); val to = at.coerceIn(lo + half, max(lo + half, hi - half))
+        if (at != to) { x += rightX * (to - at); y += rightY * (to - at); rollV *= -0.75f; anim.bump(1.6f); sound(Sfx.POP) }
+        angle = (angle + deg(rollV / half) * dt + 540f) % 360f - 180f
+        // 거의 멈췄고 발이 아래로 왔을 때 일어난다.
+        val lean = ((angle - floorAngle) % 360f + 540f) % 360f - 180f
+        if (abs(rollV) < 170f && abs(lean) < 40f || abs(rollV) < 40f) {
+            mode = Mode.STAND; calmDown(); vx = 0f; vy = 0f; dizzy = max(dizzy, 1.6f); anim.bump(1.4f)
         }
     }
 
@@ -690,7 +813,18 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         val slip = if (stuckX * downX + stuckY * downY < 0f) 0f else 24f + 150f * (1.5f - stuckFor)
         x += downX * slip * dt; y += downY * slip * dt
         if (stuckFor <= 0f || slip > 0f && edge(downX, downY) < half) {
-            mode = Mode.FREE; thrown = false
+            mode = Mode.FREE
+            if (fling == Fling.KICK && bounces > 0 && stuckFor <= 0f) {
+                // 붙은 벽을 차고 맞은편으로. 바닥에 닿기 전에 건너가도록 위로도 뛴다.
+                bounces = 0; flung = 0f; spin = 900f * if (stuckX * rightX + stuckY * rightY < 0f) 1f else -1f
+                val apart = if (stuckX != 0f) right - left else bottom - top
+                val go = max(1_500f, apart / 0.36f)
+                val up = if (stuckX * downX + stuckY * downY == 0f) 480f else 0f
+                vx = -stuckX * go - downX * up; vy = -stuckY * go - downY * up
+                anim.bump(-3f); sound(Sfx.CHIRP)
+                return
+            }
+            calmDown()
             vx = -stuckX * 150f; vy = -stuckY * 150f
             anim.bump(-2f); sound(Sfx.POP)
         }
@@ -729,7 +863,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         turned += (angle - before + 540f) % 360f - 180f
         if (random.nextFloat() < rideV / 1150f * 0.5f) glints += Glint(a.x, a.y, (random.nextFloat() - 0.5f) * 80f, -40f, 6f)
         if (rideAt >= whole) {
-            mode = Mode.FREE; thrown = false
+            mode = Mode.FREE; calmDown()
             vx = n.x * rideV - downX * 120f; vy = n.y * rideV - downY * 120f
             l.fade = 0f
             sound(Sfx.CHIRP)
@@ -761,6 +895,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         val q = when (mode) {
             Mode.HELD -> p.copy(squash = -min(0.20f, 0.05f + speed * 0.0001f), eyes = if (shakes >= 4) Eyes.HAPPY else Eyes.OPEN, mouth = if (shakes >= 4) Mouth.OPEN else Mouth.SMALL_O, armL = 0.9f, armR = 0.9f, blink = 0f)
             Mode.STUCK -> p.copy(squash = 0.34f, eyes = Eyes.SQUEEZE, mouth = Mouth.PUFF, armL = 0.6f, armR = 0.6f)
+            Mode.ROLL -> p.copy(eyes = Eyes.SQUEEZE, mouth = Mouth.OPEN, armL = 0.2f, armR = 0.2f, squash = p.squash - 0.05f, blink = 0f)
             Mode.RIDE -> p.copy(eyes = if (rideV > 420f) Eyes.SPARKLE else Eyes.HAPPY, mouth = Mouth.OPEN, armL = 1f, armR = 1f, squash = p.squash + 0.06f, blink = 0f)
             Mode.FLOAT -> p.copy(armL = 1f, armR = 1f, eyes = Eyes.SPARKLE, mouth = Mouth.OPEN, squash = p.squash - 0.06f)
             Mode.LEAP -> p.copy(armL = 1f, armR = 1f, eyes = Eyes.HAPPY, mouth = Mouth.OPEN)
@@ -797,7 +932,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         menu = false; drawing = false; stroke = null; goal = null; leap = null
         if (mode == Mode.BOXED || mode == Mode.FLOAT) toy = null
         if (mode != Mode.STAND) mode = Mode.FREE
-        thrown = false
+        calmDown()
     }
 
     // ---- 셈 ----

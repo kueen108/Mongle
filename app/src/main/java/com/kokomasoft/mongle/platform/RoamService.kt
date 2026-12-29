@@ -131,7 +131,7 @@ class RoamService : Service(), Roam.Host {
     // ---- 창 ----
 
     private fun open(state: PetState, ask: Ask?) {
-        val display = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val display = displays.getDisplay(Display.DEFAULT_DISPLAY)
         val ui = if (Build.VERSION.SDK_INT >= 31) createWindowContext(display, LayoutParams.TYPE_APPLICATION_OVERLAY, null)
         else if (Build.VERSION.SDK_INT == 30) createDisplayContext(display).createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY, null)
         else this
@@ -198,7 +198,7 @@ class RoamService : Service(), Roam.Host {
         val shown = !covered
         val half = Roam.BODY / 2
         fun px(v: Float) = (v * density).roundToInt()
-        body.put(px(r.x - half), px(r.y - half), touch = !r.drawing, shown = shown && !r.bodyHidden)
+        body.put(px(r.x - half), px(r.y - half), px(Roam.BODY), touch = !r.drawing, shown = shown && !r.bodyHidden)
         val t = r.toy
         if (t != null) { val m = t.r * 1.5f; toy.put(px(t.x - m), px(t.y - m), px(m * 2), touch = !r.stageTouch, shown = shown) } else if (toy.visibility == View.VISIBLE) toy.put(touch = false, shown = false)
         stage.put(touch = r.stageTouch, shown = shown && r.stageShown)
@@ -222,26 +222,42 @@ class RoamService : Service(), Roam.Host {
         }
     }
     private var fullScreen = false
+    /** 폰을 가로로 눕혔다. 거의 정사각형인 펼친 화면은 여기 들지 않는다. */
+    private var wide = false
+    private val displays by lazy { getSystemService(DisplayManager::class.java) }
+
+    /** 화면이 바뀌는 동안에는 크기와 여백이 따로따로 바뀌므로, 알림을 받고 나서도 몇 번 더 잰다. */
+    private val refit = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) = Unit
+        override fun onDisplayRemoved(id: Int) = Unit
+        override fun onDisplayChanged(id: Int) { if (id == Display.DEFAULT_DISPLAY) remeasure() }
+    }
+    private val again = Runnable { remeasureNow() }
+
+    private fun remeasure() {
+        main.removeCallbacks(again)
+        remeasureNow()
+        for (wait in longArrayOf(150, 500, 1_200)) main.postDelayed(again, wait)
+    }
+
+    private fun remeasureNow() { if (added) { measure(); place() } }
 
     private fun measure() {
         val r = roam ?: return
-        val w: Int; val h: Int; val bar: Int
-        if (Build.VERSION.SDK_INT >= 30) {
-            val m = windows.currentWindowMetrics
-            w = m.bounds.width(); h = m.bounds.height()
-            bar = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom
-        } else {
-            val m = DisplayMetrics().also { @Suppress("DEPRECATION") windows.defaultDisplay.getRealMetrics(it) }
-            w = m.widthPixels; h = m.heightPixels; bar = (24 * density).toInt()
-        }
+        // 접히는 폰은 접고 펼 때 화면이 통째로 바뀐다. 창이나 서비스가 기억하는 크기는 늦게 따라오므로 디스플레이에 직접 묻는다.
+        val m = DisplayMetrics().also { @Suppress("DEPRECATION") displays.getDisplay(Display.DEFAULT_DISPLAY)?.getRealMetrics(it) }
+        val w = m.widthPixels; val h = m.heightPixels
+        if (w <= 0 || h <= 0) return
+        density = m.density
+        val bar = if (Build.VERSION.SDK_INT >= 30) windows.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom else (24 * density).toInt()
+        wide = w > h * 1.4f && h / density < 600f
         r.world(w / density, h / density, 0f, 0f, w / density, (h - maxOf(bar, keyboard)) / density)
         cover()
     }
 
     /** 영상이나 게임을 볼 때는 비켜 준다. */
     private fun cover() {
-        val c = resources.configuration
-        val now = fullScreen || c.orientation == Configuration.ORIENTATION_LANDSCAPE && c.smallestScreenWidthDp < 600
+        val now = fullScreen || wide
         if (now == covered) return
         covered = now
         if (!added) return
@@ -251,8 +267,7 @@ class RoamService : Service(), Roam.Host {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        density = resources.displayMetrics.density
-        if (added) measure()
+        remeasure()
     }
 
     // ---- 움직임 ----
@@ -291,6 +306,8 @@ class RoamService : Service(), Roam.Host {
         if (SystemClock.uptimeMillis() - sounds.playedAt > 2_500) playing = audio.isMusicActive
         quietMode = audio.ringerMode != AudioManager.RINGER_MODE_NORMAL || playing
         if (screenOn) r.music(playing)
+        // 화면이 바뀐 것을 알려 주지 않는 폰에서도 곧 제자리를 찾는다.
+        remeasureNow()
         main.postDelayed(::hear, 2_000)
     }
 
@@ -343,7 +360,7 @@ class RoamService : Service(), Roam.Host {
             val r = roam ?: return
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> { screenOn = false; feelTilt(false) }
-                Intent.ACTION_SCREEN_ON -> { screenOn = true; feelTilt(true); run() }
+                Intent.ACTION_SCREEN_ON -> { screenOn = true; remeasure(); feelTilt(true); run() }
                 Intent.ACTION_POWER_CONNECTED -> r.power(true)
                 Intent.ACTION_POWER_DISCONNECTED -> r.power(false)
                 Intent.ACTION_BATTERY_LOW -> r.lowBattery()
@@ -400,6 +417,7 @@ class RoamService : Service(), Roam.Host {
         ContextCompat.registerReceiver(this, events, f, ContextCompat.RECEIVER_NOT_EXPORTED)
         screenOn = getSystemService(PowerManager::class.java).isInteractive
         feelTilt(true)
+        displays.registerDisplayListener(refit, main)
     }
 
     // ---- 드나들기 ----
@@ -429,6 +447,7 @@ class RoamService : Service(), Roam.Host {
         live = null
         main.removeCallbacksAndMessages(null)
         feelTilt(false)
+        displays.unregisterDisplayListener(refit)
         unregisterReceiver(events)
         for (p in listOf(ruler, stage, toy, body)) windows.removeViewImmediate(p)
         added = false
