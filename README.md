@@ -1,0 +1,53 @@
+# 몽글
+
+> **Mongle** is a free, open-source AI virtual pet for Android, written in Kotlin and Jetpack Compose. Everything on screen is drawn in code. Players may connect their own ChatGPT plan (Sign in with ChatGPT) or a Claude API key; it also works fully offline. There is no server, no ads and no payment. Licensed under GPL-3.0.
+
+말랑한 2D 펫을 키우는 AI 다마고치 Android 앱. Kotlin과 Jetpack Compose로 만들었고, 캐릭터와 방, 아이콘까지 이미지 파일 없이 전부 `Canvas` 코드로 그린다(앱 아이콘 PNG만 예외이며 같은 코드로 뽑았다).
+
+## 실행
+
+Android Studio로 열거나 `./gradlew installRelease`. 폰에서는 debug보다 release 빌드가 훨씬 부드럽다. minSdk 26.
+
+## 구조
+
+| 패키지 | 하는 일 |
+| --- | --- |
+| `core` | 게임 규칙. 자라기는 `Forms.kt`, 여행은 `Travel.kt`, 할 일과 질문은 `Daily.kt`, 대화 기억은 `Bond.kt`, 크레용 그림 알아보기는 `Doodles.kt`. `PetState`를 받아 새 `PetState`를 돌려주는 순수 함수라 단위 테스트가 쉽다. 수치 조정은 `PetEngine.kt`와 `Items.kt`에서 |
+| `art` | 그림. 캐릭터는 `PetArt.kt`, 자세와 표정 값은 `PetPose.kt` |
+| `ui` | 화면과 `GameModel`. 움직임은 `PetAnimator.kt`의 용수철 물리에서 나온다. 홈 화면에서의 움직임은 `Roam.kt`, 그림은 `RoamArt.kt` |
+| `ai` | 오프라인 `LocalBrain`과, 연결한 AI로 생각하는 `Thinker`의 두 구현 `ChatGptBrain`, `ClaudeBrain`. 묻는 말과 답 해석은 `PetPrompt.kt` 한곳에 있다 |
+| `platform` | 저장, 키 보관, 효과음과 배경 음악 합성, 알림, 위젯(`PetWidget`), 홈 화면 마실(`RoamService`), 공유(`SharePicture`), `MainActivity` |
+
+`core`, `art`, `ui`, `ai`는 Android API를 직접 쓰지 않는다.
+
+## AI
+
+설정에서 아래 중 하나를 연결하면 대화와 일기를 AI가 쓴다. 말과 함께 표정, 몸짓, 기억할 사실을 JSON으로 받아 캐릭터가 그대로 연기한다. 연결이 없으면 `LocalBrain`이 답한다. 연결했는데 실패하면 `LocalBrain`이 대신 답하되, 대화창에 이유와 "다시 묻기"를 보여 준다. 설정의 연결 상태는 로그인 여부가 아니라 마지막 호출의 결과다. 키와 토큰은 Keystore로 암호화해 저장한다.
+
+- **ChatGPT 구독** (`ChatGptAuth`, `ChatGptBrain`): OpenAI의 [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source)로 로그인해 Plus·Pro 플랜 사용량으로 대화한다. OpenAI는 이 방식을 오픈소스와 개인용 로컬 앱에 열어 두었고, [이용 조건](https://openai.com/policies/sign-in-with-chatgpt-terms/)을 지켜야 한다. 유료 앱이나 서버를 두는 앱은 먼저 [신청](https://openai.com/form/sign-in-with-chatgpt-interest/)해야 한다. 공식 devkit은 비상업 라이선스라 코드를 쓰지 않고 공개 규격대로 새로 짰다.
+  - 요청은 사용자의 폰에서 OpenAI로 바로 가고, 토큰은 기기에만 있다. 이 구조를 바꾸거나 AI 기능에 돈을 받으면 조건이 달라진다.
+  - 사용자가 말을 걸지 않았는데 플랜을 쓰는 일은 연결할 때 받은 동의(`Settings.auto`)가 있을 때만 한다. 새 기능에서도 이 값을 확인한다.
+- **Claude API 키** (`ClaudeBrain`): Anthropic은 다른 앱이 Claude 구독 로그인을 제공하는 것을 [허용하지 않는다](https://code.claude.com/docs/en/legal-and-compliance). Max, Ultra, Team 구독자는 매달 나오는 [API 크레딧](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans)을 Console 조직에 연결해 그 조직의 키로 쓸 수 있다.
+
+### 이어지는 대화
+
+- 최근 대화는 그대로 보낸다. 쌓이면 오래된 부분을 AI가 "우리 이야기"로 접고(`Bond.toFold`), 접은 뒤에도 원문 600줄까지는 남겨 두었다가 비슷한 말이 나오면 다시 꺼낸다(`Bond.remindedOf`).
+- 답마다 속마음(`thought`), 약속(`plan`), 틀려진 기억(`forget`), 행동(`deed`)을 함께 받는다. 약속한 날이 지나면 펫이 먼저 어땠는지 묻는다.
+- "펫이 먼저 말을 걸 때도 AI 쓰기"를 켠 사용자만, 앱을 열면(20분에 한 번까지) 먼저 건넬 말과 혼잣말을 한 번에 받아 두고 하나씩 꺼내 쓴다. 홈 화면에서 할 말에는 보호자 이야기를 넣지 않게 한다.
+
+## 홈 화면 마실
+
+`SYSTEM_ALERT_WINDOW`로 앱 밖에 펫을 띄운다. 창은 넷이다: 손에 잡히는 몸, 손길이 통과하는 장난감과 무대, 키보드와 상태 표시줄을 재는 1px 창. Android 12부터 통과 창은 불투명도 0.8을 넘으면 아래 앱이 터치를 받지 못한다. 가로 화면과 전체 화면에서는 숨는다. 다른 앱의 내용은 읽지 않고 접근성 권한도 쓰지 않는다.
+
+## 출시 준비
+
+1. 업로드 키: 프로젝트 루트에 `keystore.properties`(storeFile, storePassword, keyAlias, keyPassword)를 두면 release가 그 키로 서명된다. 없으면 debug 키로 서명된다. 이 파일과 키는 저장소에 올리지 않는다.
+2. `gradle.properties`를 채운다. `mongle.reportUrl`은 [신고 받는 곳](docs/report-inbox.md), `mongle.privacyUrl`은 [개인정보처리방침](PRIVACY.md), `mongle.sourceUrl`은 이 저장소의 주소다. 신고 주소가 비어 있으면 신고는 기기의 `reports.jsonl`에만 남는다.
+3. Play Console의 앱 콘텐츠에서 포그라운드 서비스 `specialUse` 사용 이유와 시연 영상을 신고한다.
+4. `./gradlew bundleRelease`로 AAB를 만든다. 빠뜨린 값이 있으면 끝에 알려 준다.
+
+갈라져 나온 앱은 `-Pmongle.appId=…`로 자기 패키지 이름을 쓰고, `ChatGptAuth`의 `agent_name_hint`도 자기 앱 이름으로 바꾼다.
+
+## 라이선스
+
+[GPL-3.0](LICENSE). 고친 앱을 배포하려면 그 소스도 같은 조건으로 공개해야 한다. 글꼴 Jua는 [SIL OFL 1.1](licenses/Jua-OFL.txt), AndroidX·Compose·Kotlin 라이브러리는 [Apache-2.0](licenses/Apache-2.0.txt)이다. 몽글은 OpenAI나 Anthropic이 만들거나 보증한 앱이 아니다.

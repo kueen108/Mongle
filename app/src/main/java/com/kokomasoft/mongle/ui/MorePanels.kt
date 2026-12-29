@@ -1,0 +1,394 @@
+package com.kokomasoft.mongle.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.kokomasoft.mongle.art.CARD_H
+import com.kokomasoft.mongle.art.CARD_W
+import com.kokomasoft.mongle.art.Eyes
+import com.kokomasoft.mongle.art.Glyph
+import com.kokomasoft.mongle.art.Mouth
+import com.kokomasoft.mongle.art.PetPose
+import com.kokomasoft.mongle.art.drawFood
+import com.kokomasoft.mongle.art.drawFormShadow
+import com.kokomasoft.mongle.art.drawPet
+import com.kokomasoft.mongle.art.drawPlace
+import com.kokomasoft.mongle.art.drawPostcard
+import com.kokomasoft.mongle.art.drawSouvenir
+import com.kokomasoft.mongle.core.Food
+import com.kokomasoft.mongle.core.Form
+import com.kokomasoft.mongle.core.Game
+import com.kokomasoft.mongle.core.Korean
+import com.kokomasoft.mongle.core.PetEngine
+import com.kokomasoft.mongle.core.PetState
+import com.kokomasoft.mongle.core.Place
+import com.kokomasoft.mongle.core.Postcard
+import com.kokomasoft.mongle.core.Slot
+import com.kokomasoft.mongle.core.Souvenir
+import com.kokomasoft.mongle.core.Species
+import com.kokomasoft.mongle.core.Stage
+import com.kokomasoft.mongle.core.Trait
+import com.kokomasoft.mongle.core.Trip
+import java.time.Instant
+import java.time.ZoneId
+
+private fun span(minutes: Int) = if (minutes < 60) "${minutes}분" else if (minutes % 60 == 0) "${minutes / 60}시간" else "${minutes / 60}시간 ${minutes % 60}분"
+
+@Composable
+internal fun PlayPanel(m: GameModel, pet: PetState) = Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Game.entries.forEach { g ->
+        val best = PetEngine.best(pet, g)
+        JellyButton({ m.startPlay(g) }, "${g.label}. ${g.blurb}", Modifier.fillMaxWidth().height(104.dp), Color(0xFFFFF4E8), Color(0xFFF0D3B8), 24.dp, padding = PaddingValues(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(76.dp).clip(RoundedCornerShape(18.dp))) {
+                    drawSky(3f)
+                    val foot = Offset(center.x, size.height * 0.96f)
+                    when (g) {
+                        Game.CATCH -> { drawPet(pet, PetPose(eyes = Eyes.SPARKLE, mouth = Mouth.OPEN, armL = 1f, armR = 1f), foot, size.width / 260f, false); drawFood(Food.STRAWBERRY, Offset(size.width * 0.3f, size.height * 0.2f), size.width * 0.3f); drawFood(Food.COOKIE, Offset(size.width * 0.74f, size.height * 0.28f), size.width * 0.26f) }
+                        Game.JUMP -> {
+                            for ((x, y) in listOf(0.5f to 0.82f, 0.18f to 0.30f, 0.85f to 0.16f)) for (d in -1..1) drawCircle(Color.White, size.width * (0.13f - 0.03f * d * d), Offset(size.width * x + d * size.width * 0.13f, size.height * y))
+                            drawPet(pet, PetPose(eyes = Eyes.HAPPY, mouth = Mouth.OPEN, armL = 1f, armR = 1f), Offset(center.x, size.height * 0.74f), size.width / 280f, false)
+                        }
+                        Game.MATCH -> for ((x, s) in listOf(0.29f to Souvenir.DUCK, 0.71f to Souvenir.DUCK)) {
+                            drawRoundRect(Color(0xFFE2C3B2), Offset(size.width * (x - 0.19f), size.height * 0.24f), androidx.compose.ui.geometry.Size(size.width * 0.38f, size.height * 0.52f), androidx.compose.ui.geometry.CornerRadius(size.width * 0.09f))
+                            drawRoundRect(Color(0xFFFFFBF6), Offset(size.width * (x - 0.165f), size.height * 0.265f), androidx.compose.ui.geometry.Size(size.width * 0.33f, size.height * 0.45f), androidx.compose.ui.geometry.CornerRadius(size.width * 0.07f))
+                            drawSouvenir(s, Offset(size.width * x, size.height * 0.49f), size.width * 0.29f)
+                        }
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    CuteText(g.label, 18)
+                    CuteText(g.blurb, 13, Tone.Soft)
+                    if (best > 0) CuteText("최고 ${best}점", 13, Tone.Berry)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun QuestPanel(m: GameModel, pet: PetState) = Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    pet.quests.forEach { q ->
+        val n = pet.questCount[q] ?: 0
+        val done = q in pet.questClaimed
+        val ready = PetEngine.ready(pet, q)
+        Row(Modifier.fillMaxWidth().background(if (done) Color(0xFFEAF6EC) else Color(0xFFFFF4EA), RoundedCornerShape(22.dp)).padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                CuteText(q.label, 16)
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Bar(n / q.goal.toFloat(), if (n >= q.goal) Color(0xFF8CCB9D) else Color(0xFFFFB877), Modifier.weight(1f).height(9.dp))
+                    Spacer(Modifier.width(8.dp))
+                    CuteText("$n/${q.goal}", 13, Tone.Soft)
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            if (done) Box(Modifier.size(84.dp, 48.dp), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CHECK, 30.dp, tint = Color(0xFF4F9A63)) }
+            else JellyButton({ m.claim(q) }, "보상 ${PetEngine.QUEST_COINS}코인 받기", Modifier.width(84.dp), if (ready) Tone.Pink else Tone.Paper, if (ready) Tone.PinkDeep else Tone.Edge, enabled = ready, padding = PaddingValues(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) { GlyphIcon(Glyph.COIN, 20.dp); Spacer(Modifier.width(4.dp)); CuteText("${PetEngine.QUEST_COINS}", 16) }
+            }
+        }
+    }
+    val full = PetEngine.STAMPS_PER_GIFT
+    // 일곱 번째를 찍은 날은 꽉 찬 도장판을 보여 준다.
+    val filled = if (pet.stamps > 0 && pet.stamps % full == 0 && pet.stampDay == pet.today) full else pet.stamps % full
+    Group("도장판") {
+        Row(Modifier.fillMaxWidth().semantics { contentDescription = "도장 ${filled}개" }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (i in 0 until full) Box(
+                Modifier.weight(1f).aspectRatio(1f).background(if (i < filled) Color(0xFFFFE3E7) else Tone.Paper, RoundedCornerShape(12.dp)).border(2.dp, if (i < filled) Tone.Pink else Tone.Edge, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) { if (i < filled) GlyphIcon(Glyph.HEART, 24.dp) else if (i == full - 1) GlyphIcon(Glyph.CLOSET, 24.dp) else CuteText("${i + 1}", 13, Tone.Soft) }
+        }
+        Spacer(Modifier.height(8.dp))
+        CuteText("셋을 다 하면 도장 하나, 일곱 개면 옷 선물이에요. 며칠 쉬어도 도장은 사라지지 않아요.", 13, Tone.Soft)
+    }
+}
+
+@Composable
+internal fun TravelPanel(m: GameModel, pet: PetState) {
+    if (pet.trip != null) { Hint(pet, "지금 여행 중이에요.\n돌아오면 엽서를 보여 줄 거예요."); return }
+    if (pet.stage == Stage.BABY) { Hint(pet, "아직 아기라 멀리 못 가요.\n어린이가 되면 여행을 보낼 수 있어요."); return }
+    var place by remember { mutableStateOf<Place?>(null) }
+    var lunch by remember { mutableStateOf(Food.ONIGIRI) }
+    val to = place
+    if (to == null) {
+        CuteText("혼자 다녀와서 엽서와 기념품을 가져와요. 여행 중에는 배고프지도 더러워지지도 않아요.", 14, Tone.Soft)
+        Spacer(Modifier.height(10.dp))
+        Grid(Place.entries, 2) { p, mod ->
+            val open = PetEngine.unlocked(pet, p)
+            JellyButton({ place = p }, if (open) "${p.label}, ${span(p.minutes)}" else "${p.label}, 엽서 ${p.need}장을 모으면 열려요", mod.height(158.dp), Color(0xFFFFF7F0), radius = 22.dp, enabled = open, padding = PaddingValues(8.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(15.dp))) { drawPlace(p); drawPlace(p, front = true); if (!open) drawRect(Color(0x99FFF7F0)) }
+                        if (!open) GlyphIcon(Glyph.LOCK, 34.dp)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    CuteText(p.label, 16)
+                    CuteText(if (open) span(p.minutes) else "엽서 ${pet.postcards.size}/${p.need}장", 13, Tone.Soft)
+                }
+            }
+        }
+        return
+    }
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        Canvas(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(22.dp))) { drawPlace(to); drawPlace(to, front = true) }
+        Spacer(Modifier.height(10.dp))
+        CuteText("${to.label} · ${span(to.minutes)}", 19)
+        CuteText("${to.blurb}. 다녀오면 코인 ${to.coins}개도 가져와요.", 14, Tone.Soft)
+        Spacer(Modifier.height(12.dp))
+        CuteText("도시락을 골라 주세요", 16)
+        if (pet.favoriteFound) CuteText("좋아하는 음식을 싸 주면 귀한 기념품을 찾기도 해요.", 13, Tone.Soft)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Food.entries.forEach { f ->
+                val on = lunch == f
+                JellyButton({ lunch = f }, "${f.label}, ${f.price}코인", Modifier.size(82.dp, 96.dp).semantics { selected = on }, if (on) Color(0xFFFFE3E7) else Color(0xFFFFF4E8), if (on) Tone.Pink else Color(0xFFF0D3B8), 20.dp, enabled = pet.coins >= f.price, padding = PaddingValues(2.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Canvas(Modifier.size(42.dp)) { drawFood(f, center, size.minDimension) }
+                        CuteText(f.label, 12, maxLines = 1)
+                        Price(f.price, 12)
+                    }
+                    if (pet.favoriteFound && f == pet.favorite) GlyphIcon(Glyph.HEART, 18.dp, Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 2.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            JellyButton({ place = null }, "다른 곳 고르기", Modifier.weight(1f), padding = PaddingValues(8.dp)) { CuteText("다른 곳", 16, Tone.Soft) }
+            JellyButton({ m.depart(to, lunch) }, "여행 보내기", Modifier.weight(2f), Tone.Pink, Tone.PinkDeep, enabled = pet.coins >= lunch.price, padding = PaddingValues(8.dp)) { CuteText("잘 다녀와!", 18) }
+        }
+    }
+}
+
+@Composable
+private fun Hint(pet: PetState, text: String) = Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Canvas(Modifier.size(140.dp)) { drawPet(pet, PetPose(eyes = Eyes.HAPPY, mouth = Mouth.OPEN, armL = 0.9f), Offset(center.x, size.height * 0.92f), size.width / 230f) }
+    Spacer(Modifier.height(10.dp))
+    CuteText(text, 16, Tone.Soft, align = TextAlign.Center)
+}
+
+/** 여행을 떠난 동안 빈 방에 걸리는 안내. */
+@Composable
+internal fun AwayCard(m: GameModel, pet: PetState, trip: Trip, modifier: Modifier) = Column(modifier.fillMaxWidth().card(28.dp).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Canvas(Modifier.fillMaxWidth().aspectRatio(CARD_W / CARD_H).clip(RoundedCornerShape(18.dp))) {
+        drawPlace(trip.place)
+        drawPet(pet, PetPose(eyes = Eyes.HAPPY, mouth = Mouth.OPEN, armL = 0.9f, tilt = -4f, blush = 0.9f), Offset(size.width * 0.5f, size.height * 0.86f), size.width / 620f)
+        drawPlace(trip.place, front = true)
+    }
+    Spacer(Modifier.height(10.dp))
+    val left = ((trip.backAt - m.clock) / 60_000L).toInt().coerceAtLeast(0) + 1
+    CuteText("${Korean.eun(pet.name)} ${trip.place.label} 여행 중", 18, align = TextAlign.Center)
+    CuteText("약 ${span(left)} 뒤에 돌아와요", 14, Tone.Soft)
+    Spacer(Modifier.height(8.dp))
+    Bar((m.clock - trip.leftAt) / (trip.backAt - trip.leftAt).toFloat(), Tone.Pink, Modifier.fillMaxWidth().height(10.dp))
+    Spacer(Modifier.height(10.dp))
+    var sure by remember { mutableStateOf(false) }
+    if (!sure) JellyButton({ sure = true }, "지금 불러오기", padding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) { CuteText("지금 불러오기", 14, Tone.Soft) }
+    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        JellyButton({ sure = false }, "기다리기", Modifier.weight(1f), Tone.Pink, Tone.PinkDeep, padding = PaddingValues(6.dp)) { CuteText("기다리기", 15) }
+        JellyButton({ m.recall() }, "엽서 없이 불러오기", Modifier.weight(1.4f), padding = PaddingValues(6.dp)) { CuteText("엽서 없이 불러오기", 15, Tone.Soft) }
+    }
+}
+
+@Composable
+internal fun AlbumPanel(m: GameModel, pet: PetState) {
+    var tab by remember { mutableStateOf(0) }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("모습", "엽서", "기념품", "마을").forEachIndexed { i, label ->
+            JellyButton({ tab = i }, label, Modifier.weight(1f).semantics { selected = tab == i }, if (tab == i) Tone.Pink else Tone.Cream, if (tab == i) Tone.PinkDeep else Tone.Edge, padding = PaddingValues(4.dp)) { CuteText(label, 15, if (tab == i) Tone.Ink else Tone.Soft, maxLines = 1) }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    when (tab) { 0 -> Forms(pet); 1 -> Cards(m, pet); 2 -> Souvenirs(pet); else -> Village(m, pet) }
+}
+
+private fun way(t: Trait) = when (t) {
+    Trait.CUDDLY -> "많이 쓰다듬어"
+    Trait.PLAYFUL -> "많이 놀아"
+    Trait.FOODIE -> "맛있는 걸 많이"
+    Trait.CHATTY -> "이야기를 많이 나눠"
+}
+
+@Composable
+private fun Forms(pet: PetState) = Column(Modifier.verticalScroll(rememberScrollState())) {
+    var picked by remember { mutableStateOf<Form?>(null) }
+    val f = picked
+    CuteText(
+        when {
+            f != null && f in pet.album -> "${f.label}: ${f.blurb}."
+            f != null -> "${Korean.eul(f.species.label)} ${way(f.trait)} 주며 키우면 만날 수 있어요."
+            pet.form != null -> "16가지 중 ${pet.album.size}가지를 만났어요. 새 알을 데려와 다르게 돌보면 다른 모습으로 자라요."
+            else -> "${Korean.eun(pet.name)} 지금 '${pet.nextForm.trait.label}' 쪽으로 자라는 중이에요. 돌봐 주는 방식에 따라 어른 모습이 달라져요."
+        }, 14, Tone.Soft, Modifier.heightIn(min = 42.dp),
+    )
+    Spacer(Modifier.height(8.dp))
+    Form.entries.chunked(4).forEach { row ->
+        Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { form ->
+                val met = form in pet.album
+                JellyButton({ picked = form }, if (met) form.label else "아직 못 만난 모습", Modifier.weight(1f).height(104.dp), if (picked == form) Color(0xFFFFE3E7) else Color(0xFFFFF7F0), if (picked == form) Tone.Pink else Tone.Edge, 18.dp, padding = PaddingValues(2.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Canvas(Modifier.fillMaxWidth().height(66.dp)) {
+                            val o = Offset(center.x - if (form.species == Species.CAT || form.species == Species.DINO) size.width * 0.08f else 0f, size.height * 0.93f)
+                            val u = size.height / if (form.species == Species.BUNNY) 215f else 172f
+                            if (met) drawPet(form.species, Stage.ADULT, PetPose(blush = 0.8f), o, u, form = form) else drawFormShadow(form, o, u)
+                        }
+                        CuteText(if (met) form.label else "?", 12, if (met) Tone.Ink else Tone.Soft, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Cards(m: GameModel, pet: PetState) {
+    if (pet.postcards.isEmpty()) { Hint(pet, "아직 받은 엽서가 없어요.\n여행을 보내면 엽서를 써 올 거예요."); return }
+    Grid(pet.postcards.asReversed(), 2) { p, mod ->
+        JellyButton({ m.view(p) }, "${p.place.label} 엽서", mod, Color.White, radius = 14.dp, padding = PaddingValues(7.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Canvas(Modifier.fillMaxWidth().aspectRatio(CARD_W / CARD_H).clip(RoundedCornerShape(9.dp))) { drawPostcard(p) }
+                CuteText("${p.place.label} · ${dateOf(p.at)}", 13, Tone.Soft, Modifier.padding(top = 4.dp), maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Souvenirs(pet: PetState) = Column(Modifier.verticalScroll(rememberScrollState())) {
+    var picked by remember { mutableStateOf<Souvenir?>(null) }
+    val s = picked
+    CuteText(
+        when {
+            s == null -> "여행지마다 두 가지씩, 모두 12가지가 있어요. 지금 ${pet.souvenirs.size}가지를 모았어요."
+            s in pet.souvenirs -> "${s.label}: ${s.note}."
+            else -> "${s.place.label}에서 찾을 수 있어요."
+        }, 14, Tone.Soft, Modifier.heightIn(min = 42.dp),
+    )
+    Spacer(Modifier.height(8.dp))
+    Souvenir.entries.chunked(4).forEach { row ->
+        Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { v ->
+                val have = v in pet.souvenirs
+                JellyButton({ picked = v }, if (have) v.label else "아직 못 찾은 기념품", Modifier.weight(1f).height(96.dp), if (picked == v) Color(0xFFFFE3E7) else Color(0xFFFFF7F0), if (picked == v) Tone.Pink else Tone.Edge, 18.dp, padding = PaddingValues(2.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) { if (have) Canvas(Modifier.fillMaxSize()) { drawSouvenir(v, center, size.minDimension) } else GlyphIcon(Glyph.LOCK, 28.dp) }
+                        CuteText(if (have) v.label else "?", 12, if (have) Tone.Ink else Tone.Soft, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Village(m: GameModel, pet: PetState) = Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    if (pet.stage == Stage.ADULT) {
+        CuteText("${Korean.eun(pet.name)} 다 자랐어요. 새 알을 데려오면 ${Korean.eun(pet.name)} 마을로 이사하고, 언제든 다시 부를 수 있어요. 코인과 물건은 그대로 이어져요.", 14, Tone.Soft)
+        JellyButton({ m.startHatching() }, "새 알 데려오기", Modifier.fillMaxWidth(), Tone.Pink, Tone.PinkDeep, enabled = pet.trip == null) { CuteText("새 알 데려오기", 17) }
+    } else CuteText(if (pet.friends.isEmpty()) "다 자란 친구들이 사는 마을이에요. ${Korean.i(pet.name)} 어른이 되면 새 알을 데려올 수 있어요." else "마을 친구는 날마다 번갈아 놀러 와요.", 14, Tone.Soft)
+    pet.friends.forEachIndexed { i, f ->
+        Row(Modifier.fillMaxWidth().background(Color(0xFFFFF4EA), RoundedCornerShape(22.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.size(72.dp)) { drawPet(f.species, f.stage, PetPose(blush = 0.8f), Offset(center.x, size.height * 0.92f), size.height / if (f.species == Species.BUNNY) 205f else 172f, f.worn[Slot.HAT], f.worn[Slot.NECK], f.worn[Slot.FACE], form = f.form) }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                CuteText(f.name, 17, maxLines = 1)
+                CuteText(f.form?.label ?: "${f.species.label} · ${f.stage.label}", 13, Tone.Soft, maxLines = 1)
+            }
+            JellyButton({ m.swap(i) }, "${Korean.eul(f.name)} 집으로 부르기", enabled = pet.trip == null, padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) { CuteText("부르기", 15) }
+        }
+    }
+}
+
+private fun dateOf(at: Long) = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).let { "${it.monthValue}월 ${it.dayOfMonth}일" }
+
+/** 엽서 한 장을 크게 펼쳐 본다. */
+@Composable
+fun PostcardScreen(card: Postcard, onClose: () -> Unit, onShare: () -> Unit, insets: PaddingValues) = Box(
+    Modifier.fillMaxSize().background(Color(0xFFFCE3D3)).clickable(remember { MutableInteractionSource() }, null, onClickLabel = "닫기", role = Role.Button, onClick = onClose)
+        .padding(top = insets.calculateTopPadding() + 16.dp, bottom = insets.calculateBottomPadding() + 16.dp, start = 18.dp, end = 18.dp),
+    contentAlignment = Alignment.Center,
+) {
+    Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+        CuteText("${card.name}의 엽서", 26)
+        Spacer(Modifier.height(16.dp))
+        Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp)).border(2.dp, Color(0xFFEBCBB8), RoundedCornerShape(18.dp)).padding(12.dp)) {
+            Canvas(Modifier.fillMaxWidth().aspectRatio(CARD_W / CARD_H).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = "${card.place.label}에 간 ${card.name}의 그림" }) { drawPostcard(card) }
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) {
+                CuteText("${card.place.label}에서 · ${dateOf(card.at)}", 14, Tone.Berry)
+                Spacer(Modifier.height(6.dp))
+                CuteText(card.text, 18)
+                CuteText("- ${card.name}", 16, Tone.Soft, Modifier.fillMaxWidth(), TextAlign.End)
+            }
+        }
+        card.souvenir?.let { s ->
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth().card(22.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(58.dp)) { drawSouvenir(s, center, size.minDimension) }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    CuteText("기념품: ${s.label}", 17)
+                    CuteText("${s.note}.", 14, Tone.Soft)
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            JellyButton(onShare, "공유하기", Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically) { GlyphIcon(Glyph.SHARE, 22.dp); Spacer(Modifier.width(6.dp)); CuteText("공유하기", 17) } }
+            JellyButton(onClose, "간직하기", Modifier.weight(1f), Tone.Pink, Tone.PinkDeep) { CuteText("간직하기", 17) }
+        }
+    }
+}
+
+/** 홈 화면으로 나가려면 권한이 필요하다고 알려 주는 창. */
+@Composable
+internal fun RoamPanel(m: GameModel, pet: PetState) = Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(178.dp).clip(RoundedCornerShape(24.dp))) {
+        drawSky(3f)
+        val u = size.height / 178f
+        val floor = size.height - 14f * u
+        for (i in 0 until 4) drawRoundRect(Color.White.copy(alpha = 0.75f), Offset(size.width * (0.14f + 0.24f * i) - 20f * u, 22f * u), androidx.compose.ui.geometry.Size(40f * u, 40f * u), androidx.compose.ui.geometry.CornerRadius(12f * u))
+        drawHomeDoor(Offset(size.width * 0.26f, floor), 1.05f * u, 1f)
+        drawPet(pet, PetPose(eyes = Eyes.SPARKLE, mouth = Mouth.OPEN, armL = 1f, armR = 1f), Offset(size.width * 0.62f, floor), 0.62f * u)
+    }
+    CuteText("${Korean.i(pet.name)} 앱 밖으로 나가 홈 화면을 돌아다녀요. 잡아서 던지고, 꾹 눌러 크레용으로 그림을 그려 보세요. 그림이 진짜가 돼요!", 15)
+    CuteText("처음 한 번 '다른 앱 위에 표시' 권한이 필요해요. 펫을 화면에 그리는 데만 쓰고, 다른 앱의 내용은 읽지 않아요.", 14, Tone.Soft)
+    JellyButton({ m.askRoam() }, "허락하러 가기", Modifier.fillMaxWidth(), Tone.Pink, Tone.PinkDeep) { CuteText("허락하러 가기", 17) }
+}

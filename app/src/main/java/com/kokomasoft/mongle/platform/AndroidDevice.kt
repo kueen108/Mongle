@@ -1,0 +1,157 @@
+package com.kokomasoft.mongle.platform
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.net.Uri
+import android.provider.Settings
+import com.kokomasoft.mongle.BuildConfig
+import com.kokomasoft.mongle.core.PetState
+import com.kokomasoft.mongle.core.Postcard
+import com.kokomasoft.mongle.core.Reports
+import com.kokomasoft.mongle.ui.Device
+import com.kokomasoft.mongle.ui.Sfx
+import com.kokomasoft.mongle.ui.Spot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.Executors
+
+class AndroidDevice(private val context: Context) : Device {
+    private val store = PetStore(context)
+    private val vault = KeyVault(context)
+    private val io = Executors.newSingleThreadExecutor()
+
+    /** 알림 권한이 필요할 때 화면 쪽에서 물어본다. */
+    var askNotifications: () -> Unit = {}
+
+    /** 브라우저를 띄우고 돌아오는 일은 화면이 있어야 할 수 있다. */
+    var showPage: (String) -> Boolean = { false }
+    var returnHere: () -> Unit = {}
+    var sendTo: (Intent) -> Unit = {}
+    /** 펫이 밖으로 나가면 앱이 물러나 홈 화면이 보이게 한다. */
+    var stepAside: () -> Unit = {}
+    private val main = Handler(Looper.getMainLooper())
+    private val tune = Tune(context)
+
+    private val sounds = Sounds(context)
+
+    override fun load(): PetState? = store.load()
+
+    override fun save(state: PetState?) = PetStore.later(context, state)
+
+    override var apiKey: String?
+        get() = vault.read("key")
+        set(value) = vault.write("key", value)
+
+    override var chatGptLink: String?
+        get() = vault.read("chatgpt")
+        set(value) = vault.write("chatgpt", value)
+
+    override fun openPage(url: String) = showPage(url)
+
+    override fun signingIn(on: Boolean) = SignInService.run(context, on)
+
+    override fun comeBack() = returnHere()
+
+    override fun play(sound: Sfx, state: PetState) = sounds.play(sound, state)
+
+    override fun setReminders(on: Boolean) {
+        Reminders.schedule(context, on)
+        if (on) askNotifications()
+    }
+
+    override fun tripAlarm(at: Long?) = Reminders.trip(context, at)
+
+    override fun music(on: Boolean) = if (on) tune.start() else tune.stop()
+
+    override fun share(pet: PetState, card: Postcard?) = io.execute {
+        val send = SharePicture.make(context, pet, card)
+        main.post { sendTo(send) }
+    }
+
+    override val canPin get() = AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
+
+    override fun pinWidget() {
+        AppWidgetManager.getInstance(context).requestPinAppWidget(ComponentName(context, PetWidget::class.java), null, null)
+    }
+
+    override val canRoam get() = Settings.canDrawOverlays(context)
+
+    override fun askRoam() = sendTo(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+
+    override fun roam(pet: PetState, from: Spot, out: () -> Unit) = RoamService.start(context, pet, from) { out(); stepAside() }
+
+    override fun roaming() = RoamService.live?.pet
+
+    override fun callIn(to: Spot?, back: (PetState) -> Unit) { RoamService.live?.callIn(to, back) ?: (cameHome() ?: load())?.let(back) }
+
+    override fun cameHome() = RoamService.takeLast()
+
+    override val privacyPage get() = BuildConfig.PRIVACY_URL.ifBlank { null }
+
+    override val sourcePage get() = BuildConfig.SOURCE_URL.ifBlank { null }
+
+    /** 파일을 고르는 창은 화면이 있어야 띄울 수 있다. */
+    var pickPlace: (name: String, chosen: (Uri) -> Unit) -> Unit = { _, _ -> }
+    var pickFile: (chosen: (Uri) -> Unit) -> Unit = {}
+
+    override fun savePet(done: (Boolean) -> Unit) = pickPlace("mongle-pet.json") { uri ->
+        // 고르는 사이에 바뀐 것까지 담기도록 저장이 끝난 파일을 읽어 옮긴다.
+        PetStore.then {
+            val ok = try {
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(store.bytes()); true } ?: false
+            } catch (e: IOException) {
+                false
+            } catch (e: SecurityException) {
+                false
+            }
+            main.post { done(ok) }
+        }
+    }
+
+    override fun openPet(done: (PetState?) -> Unit) = pickFile { uri ->
+        io.execute {
+            val pet = try {
+                context.contentResolver.openInputStream(uri)?.use(store::read)
+            } catch (e: IOException) {
+                null
+            } catch (e: SecurityException) {
+                null
+            }
+            main.post { done(pet) }
+        }
+    }
+
+    private val reports = File(context.filesDir, "reports.jsonl")
+
+    /** 먼저 적어 두고 보낸다. 못 보낸 것은 다음에 앱을 열 때 다시 보낸다. */
+    override suspend fun report(text: String, reason: String): Boolean = withContext(Dispatchers.IO) {
+        val note = buildJsonObject { put("text", text); put("reason", reason); put("version", BuildConfig.VERSION_NAME); put("at", now()) }.toString()
+        synchronized(reports) { reports.appendText(note + "\n") }
+        sendReports()
+    }
+
+    /** 밀린 신고를 모두 보냈으면 true. */
+    fun sendReports(): Boolean = synchronized(reports) {
+        if (!reports.exists()) return true
+        if (BuildConfig.REPORT_URL.isBlank()) return false
+        val left = reports.readLines().filter { it.isNotBlank() }.dropWhile { Reports.send(BuildConfig.REPORT_URL, it) }
+        if (left.isEmpty()) reports.delete() else reports.writeText(left.joinToString("\n", postfix = "\n"))
+        left.isEmpty()
+    }
+
+    fun sendLeftReports() = io.execute { sendReports() }
+
+    fun release() {
+        tune.release()
+        io.shutdown()
+        sounds.release()
+    }
+}

@@ -1,0 +1,826 @@
+package com.kokomasoft.mongle.ui
+
+import com.kokomasoft.mongle.ai.LocalBrain
+import com.kokomasoft.mongle.art.Eyes
+import com.kokomasoft.mongle.art.Mouth
+import com.kokomasoft.mongle.art.PetPose
+import com.kokomasoft.mongle.art.petShape
+import com.kokomasoft.mongle.core.Accessory
+import com.kokomasoft.mongle.core.Act
+import com.kokomasoft.mongle.core.Doodle
+import com.kokomasoft.mongle.core.DoodleReader
+import com.kokomasoft.mongle.core.Food
+import com.kokomasoft.mongle.core.Korean
+import com.kokomasoft.mongle.core.Mood
+import com.kokomasoft.mongle.core.PetEngine
+import com.kokomasoft.mongle.core.PetState
+import com.kokomasoft.mongle.core.Pt
+import com.kokomasoft.mongle.core.Slot
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sign
+import kotlin.math.sin
+import kotlin.random.Random
+
+/** 펫이 서 있는 자리. (x, y)는 발바닥, unit은 펫 좌표 1의 길이. */
+data class Spot(val x: Float, val y: Float, val unit: Float)
+
+/**
+ * 홈 화면으로 나온 펫의 세계. 길이는 dp, 원점은 화면 왼쪽 위.
+ * 화면의 네 변이 바닥과 벽과 천장이고, 중력은 폰을 기울인 쪽을 따라간다.
+ * Android를 모르므로 창을 띄우는 일은 RoamService가 맡는다.
+ */
+class Roam(start: PetState, private val host: Host, private val random: Random = Random.Default) {
+    interface Host {
+        fun save(p: PetState)
+        fun sound(s: Sfx, p: PetState)
+        fun now(): Long
+        /** 펫이 집으로 들어가 화면에서 사라졌다. */
+        fun gone()
+    }
+
+    enum class Mode { FREE, STAND, STUCK, HELD, LEAP, RIDE, FLOAT, BOXED, PEEK }
+    enum class Item(val label: String) { CRAYON("크레용"), SNACK("간식"), HIDE("숨기"), HOME("집으로") }
+    enum class ToyKind { BALL, BALLOON, BOX, RICE, SNACK, STAR }
+
+    class Toy(val kind: ToyKind, var x: Float, var y: Float, val r: Float, val color: Int, val food: Food? = null) {
+        var vx = 0f; var vy = 0f; var spin = 0f; var age = 0f; var held = false; var life = 30f
+        /** 처음 나타날 때 뿅 커진다. */
+        val grow get() = min(1f, age / 0.25f).let { it * (1.6f - 0.6f * it) }
+    }
+    class Line(val points: List<Pt>, val color: Int) { var fade = -1f; val alpha get() = if (fade < 0f) 1f else (1f - fade).coerceIn(0f, 1f) }
+    class Glint(var x: Float, var y: Float, var vx: Float, var vy: Float, val size: Float) { var age = 0f }
+
+    /** 앱에서 튀어나오거나, 앱으로 돌아가거나, 유리창에 뽀뽀할 때 크게 그리는 펫. */
+    class Big(val from: Spot, val to: Spot, val tilt: Float, val goIn: Float, val hold: Float, val goOut: Float, val arc: Float, val kiss: Boolean, val end: () -> Unit) {
+        var t = 0f; var printed = false
+        val done get() = t >= goIn + hold + goOut
+        val p get() = when {
+            t < goIn -> smooth(t / goIn)
+            t < goIn + hold -> 1f
+            else -> 1f - smooth(((t - goIn - hold) / max(goOut, 0.01f)).coerceIn(0f, 1f))
+        }
+        val spot get() = Spot(from.x + (to.x - from.x) * p, from.y + (to.y - from.y) * p - arc * 4f * p * (1f - p), from.unit * (to.unit / from.unit).pow(p))
+        private fun smooth(v: Float) = v * v * (3f - 2f * v)
+    }
+
+    var pet = start; private set
+    val anim = PetAnimator(random).apply { roaming = true }
+    private val brain = LocalBrain(random)
+
+    var width = 400f; private set
+    var height = 800f; private set
+    private var left = 0f; private var top = 0f; private var right = 400f; private var bottom = 800f
+    /** 폰을 기울인 쪽. 기본은 화면 아래. */
+    var downX = 0f; private set
+    var downY = 1f; private set
+
+    var mode = Mode.FREE; private set
+    var x = 200f; private set
+    var y = 300f; private set
+    var angle = 0f; private set
+    private var vx = 0f; private var vy = 0f
+    private var thrown = false
+    private var stuckX = 0f; private var stuckY = 0f; private var stuckFor = 0f
+    private var flat = 0f
+    private var fingerX = 0f; private var fingerY = 0f; private var gripX = 0f; private var gripY = 0f
+    private var shakes = 0; private var shakeAge = 0f; private var lastWay = 0f
+    private var goal: Float? = null
+    private var rest = 1.2f
+    private var leap: Leap? = null
+    private var rideAt = 0f; private var rideV = 0f; private var rideSide = 1f; private var turned = 0f
+    private var peekX = 0f
+    private var quiet = 40f
+    private var taps = 0; private var tapAge = 9f
+    private var hinted = false
+    private var untouched = 0f
+    private var eatingToy: ToyKind? = null
+    private var afterEat = 0f
+    private var music = false; private var beat = 0f
+    var dizzy = 0f; private set
+
+    var big: Big? = null; private set
+    var toy: Toy? = null; private set
+    var line: Line? = null; private set
+    var stroke: List<Pt>? = null; private set
+    val glints = ArrayList<Glint>()
+    /** 유리창에 남은 뽀뽀 자국. 1에서 0으로 옅어진다. */
+    var print = 0f; private set
+    var door: Pt? = null; private set
+    var doorT = 0f; private set
+    private var leaving = false
+    var shrink = 1f; private set
+    var menu = false; private set
+    var drawing = false; private set
+    private var drawAge = 0f
+    var bubble: String? = null; private set
+    var bubbleAge = 0f; private set
+    private var bubbleFor = 0f
+
+    private class Leap(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val a1: Float, val seconds: Float, val high: Float, val end: () -> Unit) { var t = 0f }
+
+    val scale: Float get() = if (pet.stage == com.kokomasoft.mongle.core.Stage.ADULT) 0.50f else 0.56f
+    /** 몸통 가운데에서 발바닥까지. */
+    val half: Float get() = petShape(pet.stage).height * scale / 2f
+    /** 몸통 가운데에서 옆구리까지. */
+    private val side: Float get() = petShape(pet.stage).halfWidth * scale
+    val footX get() = x - sin(rad(angle)) * half * (1f - flat * 0.4f)
+    val footY get() = y + cos(rad(angle)) * half * (1f - flat * 0.4f)
+    private val rightX get() = downY
+    private val rightY get() = -downX
+    private val floorAngle get() = deg(atan2(-downX, downY))
+    private fun rad(d: Float) = d * PI.toFloat() / 180f
+    private fun deg(r: Float) = r * 180f / PI.toFloat()
+
+    /** 크게 그리는 동안에는 작은 창의 펫을 숨긴다. */
+    val bodyHidden get() = big != null || mode == Mode.BOXED && toy?.kind == ToyKind.BOX
+    /** 화면 전체를 덮는 창이 필요한지. */
+    val stageShown get() = stageTouch || bubble != null || line != null || glints.isNotEmpty() || print > 0f || door != null || toy?.kind == ToyKind.BALLOON
+    /** 이때만 화면의 터치를 받는다. 나머지는 아래 앱으로 그대로 지나간다. */
+    val stageTouch get() = menu || drawing || big != null
+    /** 가만히 있을 때는 천천히 그려서 배터리를 아낀다. */
+    val calm get() = !stageTouch && toy == null && line == null && glints.isEmpty() && door == null && (mode == Mode.STAND && abs(vx) + abs(vy) < 4f || mode == Mode.PEEK) && anim.eating == null
+
+    init { sync() }
+
+    fun world(w: Float, h: Float, l: Float, t: Float, r: Float, b: Float) {
+        width = w; height = h; left = l; top = t; right = r; bottom = b
+        x = x.coerceIn(l, r); y = y.coerceIn(t, b)
+    }
+
+    /** 앱 화면에 서 있던 자리에서 그대로 튀어나온다. */
+    fun enter(from: Spot?) {
+        hinted = pet.doodles.isNotEmpty()
+        if (from == null) { x = width / 2; y = top + half + 10f; return }
+        x = from.x; y = (from.y - half - 90f).coerceIn(top + half, bottom - half)
+        big = Big(from, Spot(x, y + half, scale), 0f, 0.6f, 0f, 0f, 70f, false) {
+            mode = Mode.FREE; vy = -260f
+            say(if (hinted) listOf("바깥이다!", "바깥 공기 좋다!", "여기 넓다!").random(random) else "바깥이다! 나를 꾹 눌러 봐!", 5f)
+            sound(Sfx.CHIRP)
+        }
+        sound(Sfx.GROW)
+        change(PetEngine.run { pet.log("홈 화면으로 마실을 나갔다") })
+    }
+
+    /** 앱이 열리면 방 안의 제자리로 날아간다. */
+    fun goInside(to: Spot, end: () -> Unit) {
+        drop()
+        val here = Spot(x, y + half, scale)
+        big = Big(here, to, angle, 0.5f, 0f, 0f, 60f, false, end)
+        sound(Sfx.POP)
+    }
+
+    /** 문을 열고 집으로 들어간다. */
+    fun leave() {
+        if (leaving) return
+        drop()
+        leaving = true
+        wakeUp()
+        val way = if (dot(x, y) < (span().first + span().second) / 2) 1f else -1f
+        val along = (dot(x, y) + way * 86f).coerceIn(span().first + 40f, span().second - 40f)
+        val ground = edge(downX, downY) + x * downX + y * downY
+        door = Pt(rightX * along + downX * ground, rightY * along + downY * ground)
+        doorT = 0f
+        say("나 먼저 집에 가 있을게!", 2f)
+    }
+
+    // ---- 폰에서 일어나는 일 ----
+
+    fun gravity(dx: Float, dy: Float) {
+        if (dx == downX && dy == downY || big != null || leaving) return
+        downX = dx; downY = dy
+        goal = null
+        if (mode == Mode.STAND || mode == Mode.PEEK) { mode = Mode.FREE; thrown = false; anim.bump(-1.5f); if (dy < 0f && !pet.sleeping) say("으악, 천장으로 떨어진다!", 2.5f) }
+    }
+
+    fun shaken() {
+        if (big != null || leaving || dizzy > 1f || mode == Mode.BOXED) return
+        drop()
+        mode = Mode.FREE
+        vx += (random.nextFloat() - 0.5f) * 900f - downX * 600f
+        vy += (random.nextFloat() - 0.5f) * 300f - downY * 600f
+        wakeUp()
+        dizzy = 3.6f
+        say("어질어질… 지진이야?", 3f)
+        sound(Sfx.OUCH)
+    }
+
+    fun power(plugged: Boolean) {
+        if (pet.sleeping || big != null) return
+        if (plugged) { burst(Spark.STAR, 7); anim.feel(Mood.EXCITED, 4f); anim.act(Act.HOP); say("찌릿찌릿! 전기 맛있다!", 3.5f); sound(Sfx.COIN) }
+        else say("배터리 배불러!", 2.5f)
+    }
+
+    fun lowBattery() { if (!pet.sleeping && big == null) { anim.feel(Mood.SAD, 5f); say("폰이 배고프대. 밥 좀 꽂아 줘…", 5f) } }
+
+    fun music(on: Boolean) {
+        if (on == music) return
+        music = on
+        if (on && !pet.sleeping && big == null) { say("오, 이 노래 좋다!", 3f); anim.feel(Mood.HAPPY, 4f) }
+    }
+
+    fun keyboard(up: Boolean) { if (up && mode == Mode.STAND && !pet.sleeping && random.nextInt(3) == 0) say(listOf("누구한테 써?", "키보드 폭신해!", "나도 칠래! ㅁㄴㅇㄹ").random(random), 2.5f) }
+
+    /** 한밤중에 오래 가만히 두면 스스로 잔다. */
+    fun night() { if (untouched > 240f && mode == Mode.STAND && !pet.sleeping) (PetEngine.sleep(pet) as? PetEngine.Result.Ok)?.let { change(it.state); say("먼저 잘게… 너도 일찍 자…", 5f) } }
+
+    fun tick() = change(PetEngine.tick(pet, host.now()))
+
+    // ---- 펫을 만질 때 ----
+
+    fun grab(fx: Float, fy: Float) {
+        if (big != null || leaving) return
+        fingerX = fx; fingerY = fy; gripX = x - fx; gripY = y - fy
+        untouched = 0f
+    }
+
+    fun drag(fx: Float, fy: Float) {
+        if (big != null || leaving) return
+        if (mode != Mode.HELD) {
+            if (mode == Mode.BOXED) { toy = null; burst(Spark.STAR, 4) }
+            drop()
+            mode = Mode.HELD
+            shakes = 0
+            sound(Sfx.POP)
+        }
+        fingerX = fx; fingerY = fy
+    }
+
+    fun release() {
+        if (mode != Mode.HELD) return
+        mode = Mode.FREE
+        val speed = hypot(vx, vy)
+        val k = min(1f, 2600f / max(1f, speed))
+        vx *= k; vy *= k
+        thrown = speed > 900f
+        if (thrown) sound(Sfx.CHIRP)
+    }
+
+    fun tap() {
+        if (big != null || leaving) return
+        untouched = 0f
+        if (menu) { menu = false; return }
+        when (mode) {
+            Mode.PEEK -> { mode = Mode.FREE; vx = (width / 2 - x).sign * 260f; vy = -300f; say("까꿍!", 2f); sound(Sfx.CHIRP); return }
+            Mode.STUCK -> { stuckFor = 0f; return }
+            Mode.FLOAT -> { popBalloon(); return }
+            else -> Unit
+        }
+        if (pet.sleeping) { say("음냐… 5분만…", 2f); anim.poke(); return }
+        taps = if (tapAge < 0.7f) taps + 1 else 1
+        tapAge = 0f
+        anim.poke()
+        sound(Sfx.POP)
+        change(PetEngine.stroke(pet, host.now()))
+        if (taps >= 3 && mode == Mode.STAND) { taps = 0; kiss() }
+    }
+
+    fun press() {
+        if (big != null || leaving) return
+        if (mode == Mode.HELD) release()
+        menu = true
+        hinted = true
+        bubble = null
+        goal = null
+        sound(Sfx.POP)
+    }
+
+    private fun kiss() {
+        bubble = null
+        val u = min(width, height * 0.6f) / 175f
+        big = Big(Spot(footX, footY, scale), Spot(width / 2, height * 0.5f + petShape(pet.stage).height * u * 0.46f, u), angle, 0.4f, 1.0f, 0.45f, 0f, true) { mode = Mode.FREE; say(listOf("히히. 자국 남았다!", "좋아해!", "유리창 차가워!").random(random), 3f) }
+        sound(Sfx.CHIRP)
+    }
+
+    // ---- 화면 전체를 덮는 창의 터치 ----
+
+    /** 메뉴 단추의 가운데 자리. */
+    fun menuSpot(i: Item): Pt {
+        val step = min(82f, (width - 24f) / Item.entries.size)
+        val cx = x.coerceIn(step * 2 + 6f, width - step * 2 - 6f)
+        val cy = if (y - half - 96f > top + 40f) y - half - 84f else y + half + 84f
+        return Pt(cx + (i.ordinal - 1.5f) * step, cy)
+    }
+    val closeSpot get() = Pt(width / 2, 240f)
+
+    fun stageDown(px: Float, py: Float) {
+        if (big != null) return
+        if (menu) {
+            val hit = Item.entries.firstOrNull { val s = menuSpot(it); hypot(s.x - px, s.y - py) < 42f }
+            menu = false
+            hit?.let(::choose)
+        } else if (drawing) {
+            if (hypot(closeSpot.x - px, closeSpot.y - py) < 40f) { drawing = false; stroke = null; sound(Sfx.POP) }
+            else { stroke = listOf(Pt(px, py)); drawAge = 0f }
+        }
+    }
+
+    fun stageMove(px: Float, py: Float) {
+        val s = stroke ?: return
+        if (hypot(s.last().x - px, s.last().y - py) > 3f) stroke = s + Pt(px, py)
+    }
+
+    fun stageUp() {
+        val s = stroke ?: return
+        stroke = null
+        val d = DoodleReader.read(s, 44f) ?: run { say("조금만 더 크게 그려 줘!", 2.5f); return }
+        drawing = false
+        make(d, s)
+    }
+
+    private fun choose(i: Item) {
+        sound(Sfx.POP)
+        when (i) {
+            Item.HOME -> leave()
+            Item.HIDE -> hide()
+            Item.CRAYON -> if (awake()) { drop(); if (mode != Mode.STAND) mode = Mode.FREE; line = null; toy = null; drawing = true; drawAge = 0f }
+            Item.SNACK -> if (awake()) {
+                val f = pet.favorite.takeIf { pet.favoriteFound && it.price <= pet.coins } ?: Food.entries.filter { it.price <= pet.coins }.random(random)
+                when ((PetEngine.feed(pet, f) as? PetEngine.Result.No)?.why) {
+                    null -> { drop(); toy = Toy(ToyKind.SNACK, clear(x), y, 20f, 0, f).also(::above); say("간식이다!", 1.6f) }
+                    PetEngine.Refusal.FULL -> { say("배가 빵빵해. 더는 못 먹어…", 2.5f); anim.refuse() }
+                    else -> say("지금은 못 먹어…", 2.5f)
+                }
+            }
+        }
+    }
+
+    private fun awake(): Boolean { if (pet.sleeping) say("쿨… 음냐… 내일 놀자…", 2.5f); return !pet.sleeping }
+
+    private fun hide() {
+        drop()
+        mode = Mode.PEEK
+        goal = null
+        peekX = if (x < width / 2) left - half * 0.25f else right + half * 0.25f
+        say("없다고 해 줘. 톡 치면 나올게!", 2.2f)
+    }
+
+    // ---- 크레용 ----
+
+    private fun make(d: Doodle, s: List<Pt>) {
+        val first = d !in pet.doodles
+        change(PetEngine.doodled(pet, d))
+        val color = random.nextInt(4)
+        val cx = (s.minOf { it.x } + s.maxOf { it.x }) / 2
+        val cy = (s.minOf { it.y } + s.maxOf { it.y }) / 2
+        val size = max(s.maxOf { it.x } - s.minOf { it.x }, s.maxOf { it.y } - s.minOf { it.y }) / 2
+        sound(if (first) Sfx.GROW else Sfx.COIN)
+        repeat(10) { glints += Glint(cx, cy, (random.nextFloat() - 0.5f) * 420f, (random.nextFloat() - 0.7f) * 420f, 7f + random.nextFloat() * 7f) }
+        if (first) say("${Korean.i(d.label)} ${Korean.i(d.becomes)} 됐다! 코인 ${PetEngine.DOODLE_GIFT}개!", 3.5f)
+        when (d) {
+            Doodle.LINE -> slide(s, color)
+            Doodle.CIRCLE -> toy = Toy(ToyKind.BALL, cx, cy, size.coerceIn(20f, 40f), color)
+            Doodle.HEART -> {
+                val r = size.coerceIn(30f, 44f)
+                toy = Toy(ToyKind.BALLOON, cx, cy, r, color)
+                jump(cx + downX * (r + 34f + half), cy + downY * (r + 34f + half), floorAngle) { mode = Mode.FLOAT; sound(Sfx.CHIRP) }
+            }
+            Doodle.SQUARE -> toy = Toy(ToyKind.BOX, cx, cy, 46f, color)
+            Doodle.STAR -> { toy = Toy(ToyKind.STAR, cx, cy, size.coerceIn(26f, 50f), color); anim.feel(Mood.EXCITED, 6f) }
+            Doodle.TRIANGLE -> toy = Toy(ToyKind.RICE, cx, cy, 24f, color, Food.ONIGIRI)
+        }
+    }
+
+    private fun slide(s: List<Pt>, color: Int) {
+        val even = DoodleReader.resample(s, false, (DoodleReader.length(s) / 9f).toInt().coerceIn(6, 400))
+        var p = even.indices.map { i -> val near = even.subList(max(0, i - 2), min(even.size, i + 3)); Pt(near.map { it.x }.average().toFloat(), near.map { it.y }.average().toFloat()) }
+        fun deep(q: Pt) = q.x * downX + q.y * downY
+        // 높은 쪽 끝에서 탄다. 높이가 비슷하면 가까운 쪽 끝에서.
+        val rise = deep(p.last()) - deep(p.first())
+        val flip = if (abs(rise) > 24f) rise < 0 else hypot(p.last().x - x, p.last().y - y) < hypot(p.first().x - x, p.first().y - y)
+        if (flip) p = p.reversed()
+        val l = Line(p, color)
+        line = l
+        val (tx, ty) = tangent(p, 0f)
+        rideSide = if (ty * downX - tx * downY <= 0f) 1f else -1f
+        rideAt = 0f; rideV = 120f; turned = 0f
+        val nx = ty * rideSide; val ny = -tx * rideSide
+        jump(p.first().x + nx * half, p.first().y + ny * half, deg(atan2(nx, -ny))) { mode = Mode.RIDE; if (l !== line) mode = Mode.FREE }
+    }
+
+    private fun tangent(p: List<Pt>, at: Float): Pt {
+        val step = DoodleReader.length(p) / (p.size - 1)
+        val i = (at / step).toInt().coerceIn(0, p.size - 2)
+        val a = p[max(0, i - 1)]; val b = p[min(p.size - 1, i + 2)]
+        val d = max(0.01f, hypot(b.x - a.x, b.y - a.y))
+        return Pt((b.x - a.x) / d, (b.y - a.y) / d)
+    }
+
+    private fun jump(tx: Float, ty: Float, a: Float, end: () -> Unit) {
+        goal = null
+        mode = Mode.LEAP
+        anim.bump(-2.4f)
+        leap = Leap(x, y, tx, ty, a, 0.5f + hypot(tx - x, ty - y) / 2400f, 70f, end)
+    }
+
+    private fun popBalloon() {
+        val t = toy
+        if (t?.kind == ToyKind.BALLOON) { repeat(9) { glints += Glint(t.x, t.y, (random.nextFloat() - 0.5f) * 500f, (random.nextFloat() - 0.5f) * 500f, 9f) }; toy = null; sound(Sfx.OUCH) }
+        if (mode == Mode.FLOAT) { mode = Mode.FREE; thrown = false; say("앗!", 1.2f) }
+    }
+
+    // ---- 장난감을 만질 때 ----
+
+    fun toyDrag(px: Float, py: Float) { toy?.takeIf { it.kind == ToyKind.BALL || it.kind == ToyKind.BOX && mode != Mode.BOXED }?.let { it.held = true; fingerX = px; fingerY = py } }
+    fun toyRelease() { toy?.let { it.held = false } }
+    fun toyTap() {
+        when (toy?.kind) {
+            ToyKind.BALLOON -> popBalloon()
+            ToyKind.BOX -> if (mode == Mode.BOXED) unbox()
+            ToyKind.BALL -> toy?.let { it.vx -= downX * 700f; it.vy -= downY * 700f; sound(Sfx.POP) }
+            else -> Unit
+        }
+    }
+
+    private fun unbox() {
+        val t = toy ?: return
+        toy = null
+        x = t.x - downX * 20f; y = t.y - downY * 20f
+        mode = Mode.FREE; thrown = false
+        vx = -downX * 820f; vy = -downY * 820f
+        repeat(8) { glints += Glint(t.x, t.y, (random.nextFloat() - 0.5f) * 460f, (random.nextFloat() - 0.8f) * 460f, 8f) }
+        say("짜잔! 놀랐지?", 2.5f)
+        anim.feel(Mood.EXCITED, 3f)
+        sound(Sfx.GROW)
+    }
+
+    // ---- 매 프레임 ----
+
+    fun step(dtRaw: Float) {
+        val dt = dtRaw.coerceIn(0f, 0.034f)
+        anim.step(dt)
+        tapAge += dt; untouched += dt; quiet -= dt
+        dizzy = max(0f, dizzy - dt)
+        print = max(0f, print - dt / 3.5f)
+        if (bubble != null) { bubbleAge += dt; if (bubbleAge > bubbleFor) bubble = null }
+        if (drawing && stroke == null) { drawAge += dt; if (drawAge > 20f) drawing = false }
+        line?.let { if (it.fade >= 0f) { it.fade += dt / 1.1f; if (it.fade >= 1f) line = null } else if (mode != Mode.RIDE && mode != Mode.LEAP) it.fade = 0f }
+        glints.forEach { it.age += dt; it.vy += downY * 700f * dt; it.vx += downX * 700f * dt; it.x += it.vx * dt; it.y += it.vy * dt }
+        glints.removeAll { it.age > 1.1f }
+        flat = ease(flat, if (mode == Mode.STUCK) 1f else 0f, 16f, dt)
+
+        big?.let { b ->
+            b.t += dt
+            if (b.kiss && !b.printed && b.t > b.goIn + 0.12f) { b.printed = true; print = 1f; anim.bump(3f); sound(Sfx.POP) }
+            if (b.done) { big = null; x = b.spot.x; y = b.spot.y - half; angle = 0f; vx = 0f; vy = 0f; b.end() }
+            return
+        }
+        toy?.let { stepToy(it, dt) }
+        if (afterEat > 0f) { afterEat -= dt; if (afterEat <= 0f) ate() }
+        when (mode) {
+            Mode.FREE -> free(dt)
+            Mode.STAND -> stand(dt)
+            Mode.STUCK -> stuck(dt)
+            Mode.HELD -> held(dt)
+            Mode.LEAP -> leap?.let { l ->
+                l.t = min(1f, l.t + dt / l.seconds)
+                val up = l.high * 4f * l.t * (1f - l.t)
+                x = l.x0 + (l.x1 - l.x0) * l.t - downX * up; y = l.y0 + (l.y1 - l.y0) * l.t - downY * up
+                angle = turnTo(angle, l.a1, 9f, dt)
+                if (door != null) shrink = 1f - 0.7f * l.t
+                if (l.t >= 1f) { leap = null; vx = 0f; vy = 0f; l.end() }
+            }
+            Mode.RIDE -> ride(dt)
+            Mode.FLOAT -> {
+                val t = toy
+                if (t?.kind != ToyKind.BALLOON) mode = Mode.FREE
+                else {
+                    val sway = sin(t.age * 2.2f)
+                    x = ease(x, t.x + downX * (t.r + 34f + half) - rightX * sway * 9f, 9f, dt); y = ease(y, t.y + downY * (t.r + 34f + half) - rightY * sway * 9f, 9f, dt)
+                    angle = turnTo(angle, floorAngle + sway * 9f, 8f, dt)
+                }
+            }
+            Mode.BOXED -> toy?.let { x = it.x; y = it.y } ?: run { mode = Mode.FREE }
+            Mode.PEEK -> {
+                x = ease(x, peekX, 7f, dt)
+                angle = turnTo(angle, if (peekX < width / 2) 24f else -24f, 8f, dt)
+                y = min(y, bottom - half); if (y < bottom - half) y = min(bottom - half, y + 900f * dt)
+            }
+        }
+        door?.let { stepDoor(it, dt) }
+    }
+
+    private fun free(dt: Float) {
+        vx += downX * GRAVITY * dt; vy += downY * GRAVITY * dt
+        x += vx * dt; y += vy * dt
+        angle = turnTo(angle, floorAngle, if (thrown) 5f else 10f, dt)
+        for ((nx, ny) in SIDES) {
+            val gap = edge(nx, ny) - if (nx * downX + ny * downY == 0f) side else half
+            if (gap >= 0f) continue
+            x += nx * gap; y += ny * gap
+            val into = vx * nx + vy * ny
+            if (into <= 0f) continue
+            val floor = nx == downX && ny == downY
+            if (thrown && into > 900f && !floor) {
+                mode = Mode.STUCK; stuckX = nx; stuckY = ny; stuckFor = 1.5f; vx = 0f; vy = 0f
+                sound(Sfx.OUCH); anim.bump(3.2f)
+                say(listOf("철썩!", "찰싹! 모찌라서 붙어!", "꾸엑!").random(random), 1.6f)
+                return
+            }
+            if (floor) {
+                anim.bump((into / 420f).coerceIn(0.4f, 4.2f))
+                if (into > 640f) { vx -= nx * into * 1.34f; vy -= ny * into * 1.34f; sound(Sfx.POP); if (into > 2300f) dizzy = max(dizzy, 1.6f) }
+                else { vx -= nx * into; vy -= ny * into; mode = Mode.STAND; thrown = false; if (goal != null) { vx = 0f; vy = 0f } }
+            } else { vx -= nx * into * 1.5f; vy -= ny * into * 1.5f; anim.bump(1.4f); goal = null }
+        }
+    }
+
+    private fun stand(dt: Float) {
+        val gap = edge(downX, downY) - half
+        if (gap > 5f) { mode = Mode.FREE; return }
+        if (gap < -3f) {
+            // 키보드가 올라오면 그 위로 폴짝 올라탄다.
+            x += downX * gap; y += downY * gap; vx = -downX * 300f; vy = -downY * 300f; mode = Mode.FREE; return
+        }
+        x += downX * gap; y += downY * gap
+        val slow = exp(-9f * dt); vx *= slow; vy *= slow
+        x += vx * dt; y += vy * dt
+        val (lo, hi) = span()
+        val at = dot(x, y).coerceIn(lo + side, max(lo + side, hi - side))
+        x += rightX * (at - dot(x, y)); y += rightY * (at - dot(x, y))
+        angle = turnTo(angle, floorAngle, 14f, dt)
+        if (pet.sleeping || menu || drawing || dizzy > 0f || anim.eating != null) return
+        if (music) { beat -= dt; if (beat <= 0f) { beat = 1.36f; anim.act(if (random.nextInt(4) == 0) Act.HOP else Act.WIGGLE); burst(Spark.NOTE, 1) } }
+        val t = toy
+        if (t != null && !t.held && !leaving) chase(t)
+        rest -= dt
+        val g = goal
+        if (g != null) {
+            if (rest > 0f) return
+            val d = g - at
+            if (abs(d) < 12f) { goal = null; rest = 1.5f + random.nextFloat() * 4f; return }
+            val go = d.sign * min(abs(d), 46f) / HOP_AIR
+            vx = rightX * go - downX * HOP; vy = rightY * go - downY * HOP
+            anim.lookAt(d.sign, 0f); anim.bump(-1.6f)
+            mode = Mode.FREE
+            rest = 0.05f
+            return
+        }
+        if (rest > 0f || leaving || t != null) return
+        rest = 2.5f + random.nextFloat() * 5f
+        idle(at)
+    }
+
+    private fun idle(at: Float) {
+        val tired = pet.mood == Mood.SLEEPY
+        if (quiet <= 0f && bubble == null) {
+            quiet = 100f + random.nextFloat() * 80f
+            // 다른 사람이 화면을 볼 수 있으므로 기억하는 이야기는 밖에서 꺼내지 않는다.
+            val r = when (pet.mood) {
+                Mood.SAD, Mood.SULKY -> if (pet.fullness < 20f) "배에서 꼬르륵…" to Act.NONE else "나랑 놀아 줘…" to Act.NONE
+                else -> pet.lines.outside.firstOrNull()?.let { line ->
+                    change(pet.copy(lines = pet.lines.copy(outside = pet.lines.outside.drop(1))))
+                    line to Act.WIGGLE
+                } ?: brain.smallTalk(pet.copy(memories = emptyList())).let { it.say to it.act }
+            }
+            anim.act(r.second); say(r.first, 4.5f)
+            return
+        }
+        when (random.nextInt(if (tired) 4 else 10)) {
+            0 -> anim.yawn()
+            1 -> anim.act(Act.WIGGLE)
+            2 -> { anim.lookAt(0f, -1f); anim.act(Act.WAVE) }
+            3 -> anim.act(Act.NOD)
+            4 -> { vx = -downX * 640f; vy = -downY * 640f; mode = Mode.FREE; anim.bump(-2.5f) }
+            else -> { val (lo, hi) = span(); goal = (at + (random.nextFloat() - 0.5f) * 320f).coerceIn(lo + side, max(lo + side, hi - side)) }
+        }
+    }
+
+    private fun chase(t: Toy) {
+        val d = dot(t.x, t.y) - dot(x, y)
+        val high = -((t.x - x) * downX + (t.y - y) * downY)
+        anim.lookAt(d / 80f, -high / 120f)
+        val near = hypot(t.x - x, t.y - y)
+        when (t.kind) {
+            ToyKind.BALL -> {
+                goal = dot(t.x, t.y)
+                if (near < half + t.r + 8f) {
+                    goal = null
+                    val away = if (d == 0f) 1f else d.sign
+                    val way = if (random.nextInt(5) == 0) -away else away
+                    t.vx = rightX * way * (180f + random.nextFloat() * 260f) - downX * (620f + random.nextFloat() * 380f)
+                    t.vy = rightY * way * (180f + random.nextFloat() * 260f) - downY * (620f + random.nextFloat() * 380f)
+                    vx = -downX * 260f; vy = -downY * 260f; mode = Mode.FREE
+                    anim.bump(2f); anim.feel(Mood.EXCITED, 2f); sound(Sfx.POP)
+                    rest = 0.3f
+                }
+            }
+            ToyKind.RICE, ToyKind.SNACK -> {
+                goal = dot(t.x, t.y)
+                if (near < half + t.r + 10f) {
+                    goal = null
+                    val f = t.food!!
+                    eatingToy = t.kind
+                    if (t.kind == ToyKind.SNACK) (PetEngine.feed(pet, f) as? PetEngine.Result.Ok)?.let { change(it.state) }
+                    toy = null
+                    anim.eat(f); sound(Sfx.MUNCH); afterEat = 2.5f; rest = 3.5f
+                }
+            }
+            ToyKind.BOX -> if (t.age > 0.9f && hypot(t.vx, t.vy) < 20f) {
+                goal = null
+                jump(t.x, t.y, floorAngle) { if (toy === t) { mode = Mode.BOXED; t.life = t.age + 14f; anim.bump(2f); sound(Sfx.POP) } else mode = Mode.FREE }
+            }
+            ToyKind.STAR, ToyKind.BALLOON -> goal = null
+        }
+    }
+
+    private fun ate() {
+        when (eatingToy) {
+            ToyKind.RICE -> { say("그림의 떡이었어… 크레용 맛이야!", 3.5f); anim.feel(Mood.SULKY, 3f); anim.refuse() }
+            else -> say(listOf("냠! 맛있다!", "바깥에서 먹으니까 더 맛있어!", "볼이 행복해.").random(random), 2.5f)
+        }
+        eatingToy = null
+    }
+
+    private fun stepToy(t: Toy, dt: Float) {
+        t.age += dt
+        when (t.kind) {
+            ToyKind.BALLOON -> if (mode == Mode.FLOAT) {
+                val up = edge(-downX, -downY, t.x, t.y) - t.r - 6f
+                if (up > 0f) { t.x -= downX * min(up, 58f * dt); t.y -= downY * min(up, 58f * dt) } else if (t.life > t.age + 1.4f) t.life = t.age + 1.4f
+                t.x += rightX * sin(t.age * 1.1f) * 16f * dt; t.y += rightY * sin(t.age * 1.1f) * 16f * dt
+                if (t.age > t.life) popBalloon()
+            } else if (mode != Mode.LEAP) popBalloon()
+            ToyKind.STAR -> {
+                t.y -= downY * 46f * dt; t.x -= downX * 46f * dt; t.spin += 90f * dt
+                if (t.age > 1.3f) {
+                    repeat(26) { val a = random.nextFloat() * 6.283f; val v = 160f + random.nextFloat() * 460f; glints += Glint(t.x, t.y, cos(a) * v, sin(a) * v - downY * 160f, 8f + random.nextFloat() * 12f) }
+                    toy = null; anim.celebrate(); say("소원 빌었어? 나는 빌었어!", 3f); sound(Sfx.GROW)
+                }
+            }
+            else -> {
+                if (t.held) {
+                    val k = 1f - exp(-24f * dt); val nx = t.x + (fingerX - t.x) * k; val ny = t.y + (fingerY - t.y) * k
+                    if (dt > 0f) { t.vx = ((nx - t.x) / dt).coerceIn(-2200f, 2200f); t.vy = ((ny - t.y) / dt).coerceIn(-2200f, 2200f) }
+                    t.x = nx; t.y = ny
+                } else { t.vx += downX * GRAVITY * 0.8f * dt; t.vy += downY * GRAVITY * 0.8f * dt; t.x += t.vx * dt; t.y += t.vy * dt }
+                val springy = if (t.kind == ToyKind.BALL) 0.72f else 0.2f
+                for ((nx, ny) in SIDES) {
+                    val gap = edge(nx, ny, t.x, t.y) - t.r
+                    if (gap >= 0f) continue
+                    t.x += nx * gap; t.y += ny * gap
+                    val into = t.vx * nx + t.vy * ny
+                    if (into <= 0f) continue
+                    val back = if (into < 90f) 1f else 1f + springy
+                    t.vx -= nx * into * back; t.vy -= ny * into * back
+                    if (nx == downX && ny == downY) { val rub = exp(-(if (t.kind == ToyKind.BALL) 0.9f else 12f) * dt); t.vx *= rub; t.vy *= rub }
+                }
+                if (t.kind == ToyKind.BALL) t.spin += (t.vx * rightX + t.vy * rightY) / t.r * 57.3f * dt
+                if (t.age > t.life && !t.held) {
+                    if (t.kind == ToyKind.BOX && mode == Mode.BOXED) unbox()
+                    else { repeat(6) { glints += Glint(t.x, t.y, (random.nextFloat() - 0.5f) * 300f, (random.nextFloat() - 0.5f) * 300f, 7f) }; toy = null; goal = null; sound(Sfx.POP) }
+                }
+            }
+        }
+    }
+
+    private fun stuck(dt: Float) {
+        stuckFor -= dt
+        angle = turnTo(angle, deg(atan2(-stuckX, stuckY)), 26f, dt)
+        val gap = edge(stuckX, stuckY) - half * 0.62f
+        x += stuckX * gap; y += stuckY * gap
+        // 천장에 붙으면 미끄러질 데가 없어 그대로 떨어진다.
+        val slip = if (stuckX * downX + stuckY * downY < 0f) 0f else 24f + 150f * (1.5f - stuckFor)
+        x += downX * slip * dt; y += downY * slip * dt
+        if (stuckFor <= 0f || slip > 0f && edge(downX, downY) < half) {
+            mode = Mode.FREE; thrown = false
+            vx = -stuckX * 150f; vy = -stuckY * 150f
+            anim.bump(-2f); sound(Sfx.POP)
+        }
+    }
+
+    private fun held(dt: Float) {
+        if (dt <= 0f) return
+        val k = 1f - exp(-26f * dt)
+        val nx = x + (fingerX + gripX - x) * k; val ny = y + (fingerY + gripY - y) * k
+        vx = ease(vx, (nx - x) / dt, 18f, dt); vy = ease(vy, (ny - y) / dt, 18f, dt)
+        x = nx; y = ny
+        val sideways = vx * rightX + vy * rightY
+        angle = turnTo(angle, floorAngle + (sideways * 0.035f).coerceIn(-48f, 48f), 12f, dt)
+        shakeAge += dt
+        if (abs(sideways) > 420f && sideways.sign != lastWay) { lastWay = sideways.sign; if (shakeAge > 0.6f) shakes = 0; shakeAge = 0f; shakes++ }
+        if (shakes == 4 && bubble == null) { say("간지러워! 꺄하하!", 2f); anim.feel(Mood.EXCITED, 2f) }
+        if (shakes >= 9) { shakes = 0; dizzy = 3f; say("그만, 어지러워…", 2.5f); sound(Sfx.OUCH) }
+    }
+
+    private fun ride(dt: Float) {
+        val l = line ?: run { mode = Mode.FREE; return }
+        val whole = DoodleReader.length(l.points)
+        val t = tangent(l.points, rideAt)
+        rideV = (rideV + GRAVITY * 0.55f * (t.x * downX + t.y * downY) * dt).coerceIn(130f, 1150f)
+        rideAt += rideV * dt
+        val at = min(rideAt, whole)
+        val step = whole / (l.points.size - 1)
+        val i = (at / step).toInt().coerceIn(0, l.points.size - 2)
+        val f = at / step - i
+        val a = l.points[i]; val b = l.points[i + 1]
+        val n = tangent(l.points, at)
+        val nx = n.y * rideSide; val ny = -n.x * rideSide
+        x = a.x + (b.x - a.x) * f + nx * half; y = a.y + (b.y - a.y) * f + ny * half
+        val before = angle
+        angle = turnTo(angle, deg(atan2(nx, -ny)), 24f, dt)
+        turned += (angle - before + 540f) % 360f - 180f
+        if (random.nextFloat() < rideV / 1150f * 0.5f) glints += Glint(a.x, a.y, (random.nextFloat() - 0.5f) * 80f, -40f, 6f)
+        if (rideAt >= whole) {
+            mode = Mode.FREE; thrown = false
+            vx = n.x * rideV - downX * 120f; vy = n.y * rideV - downY * 120f
+            l.fade = 0f
+            sound(Sfx.CHIRP)
+            if (abs(turned) > 300f) { say("한 바퀴 돌았어! 봤어?", 3f); dizzy = 1.2f } else if (bubble == null) say(if (rideV > 500f) "슈우웅! 또 그려 줘!" else "산책로 좋다!", 2.5f)
+        }
+    }
+
+    private fun stepDoor(d: Pt, dt: Float) {
+        doorT += dt
+        if (doorT < 0.7f || mode == Mode.LEAP) return
+        if (shrink == 1f && mode != Mode.LEAP && doorT < 90f) {
+            doorT = 100f
+            jump(d.x - downX * half, d.y - downY * half, floorAngle) { shrink = 0f; sound(Sfx.POP); doorT = 200f; mode = Mode.STAND }
+        } else if (doorT > 200.7f) { door = null; host.gone() }
+    }
+
+    // ---- 모습 ----
+
+    val wearing: Map<Slot, Accessory> get() = when {
+        pet.sleeping -> mapOf(Slot.HAT to Accessory.NIGHTCAP)
+        music -> pet.worn + (Slot.HAT to Accessory.HEADPHONE)
+        else -> pet.worn
+    }
+
+    fun pose(): PetPose {
+        val p = anim.pose
+        if (pet.sleeping && mode != Mode.HELD) return p
+        val speed = hypot(vx, vy)
+        val q = when (mode) {
+            Mode.HELD -> p.copy(squash = -min(0.20f, 0.05f + speed * 0.0001f), eyes = if (shakes >= 4) Eyes.HAPPY else Eyes.OPEN, mouth = if (shakes >= 4) Mouth.OPEN else Mouth.SMALL_O, armL = 0.9f, armR = 0.9f, blink = 0f)
+            Mode.STUCK -> p.copy(squash = 0.34f, eyes = Eyes.SQUEEZE, mouth = Mouth.PUFF, armL = 0.6f, armR = 0.6f)
+            Mode.RIDE -> p.copy(eyes = if (rideV > 420f) Eyes.SPARKLE else Eyes.HAPPY, mouth = Mouth.OPEN, armL = 1f, armR = 1f, squash = p.squash + 0.06f, blink = 0f)
+            Mode.FLOAT -> p.copy(armL = 1f, armR = 1f, eyes = Eyes.SPARKLE, mouth = Mouth.OPEN, squash = p.squash - 0.06f)
+            Mode.LEAP -> p.copy(armL = 1f, armR = 1f, eyes = Eyes.HAPPY, mouth = Mouth.OPEN)
+            Mode.FREE -> if (thrown || speed > 620f) p.copy(armL = 1f, armR = 1f, eyes = if (thrown) Eyes.SPARKLE else p.eyes, mouth = Mouth.OPEN, squash = p.squash - min(0.12f, speed * 0.00006f)) else p
+            Mode.PEEK -> p.copy(lookX = if (peekX < width / 2) 1f else -1f, mouth = Mouth.OMEGA)
+            else -> p
+        }
+        return if (dizzy > 0f && mode != Mode.STUCK) q.copy(eyes = Eyes.DIZZY, blink = anim.time, mouth = Mouth.SMALL_O, tilt = q.tilt + 5f * sin(anim.time * 5f)) else q
+    }
+
+    fun say(text: String, seconds: Float) { bubble = text; bubbleAge = 0f; bubbleFor = seconds; quiet = max(quiet, 25f) }
+
+    private fun burst(s: Spark, n: Int) = anim.burst(s, n, 0f, -80f)
+    private fun sound(s: Sfx) = host.sound(s, pet)
+
+    private fun change(p: PetState) {
+        if (p == pet) return
+        val grew = p.stage != pet.stage
+        pet = PetEngine.settleForm(p)
+        sync()
+        host.save(pet)
+        if (grew) { anim.celebrate(); say("나 방금 자랐어! 집에 가서 보여 줄게!", 5f); sound(Sfx.GROW) }
+    }
+
+    private fun sync() {
+        anim.mood = pet.mood; anim.sleeping = pet.sleeping
+        anim.dirt = ((45f - pet.clean) / 40f).coerceIn(0f, 1f)
+    }
+
+    private fun wakeUp() { if (pet.sleeping) change(PetEngine.wake(pet)) }
+
+    /** 하던 놀이를 멈추고 손이 빈 상태가 된다. */
+    private fun drop() {
+        menu = false; drawing = false; stroke = null; goal = null; leap = null
+        if (mode == Mode.BOXED || mode == Mode.FLOAT) toy = null
+        if (mode != Mode.STAND) mode = Mode.FREE
+        thrown = false
+    }
+
+    // ---- 셈 ----
+
+    private fun edge(nx: Float, ny: Float, px: Float = x, py: Float = y) = when { nx > 0 -> right - px; nx < 0 -> px - left; ny > 0 -> bottom - py; else -> py - top }
+    private fun dot(px: Float, py: Float) = px * rightX + py * rightY
+    /** 지금 바닥의 양 끝. */
+    private fun span(): Pair<Float, Float> { val a = dot(left, top); val b = dot(right, bottom); return min(a, b) to max(a, b) }
+    private fun clear(v: Float) = (v + if (v < width / 2) 90f else -90f).coerceIn(left + 30f, right - 30f)
+    private fun above(t: Toy) { t.x -= downX * 260f; t.y -= downY * 260f; t.x = t.x.coerceIn(left + 24f, right - 24f); t.y = t.y.coerceIn(top + 24f, bottom - 24f) }
+    private fun ease(a: Float, b: Float, speed: Float, dt: Float) = a + (b - a) * (1f - exp(-speed * dt))
+    private fun turnTo(a: Float, b: Float, speed: Float, dt: Float): Float {
+        val d = ((b - a) % 360f + 540f) % 360f - 180f
+        // 몇 바퀴를 돌아도 -180..180 안에 둔다.
+        return (a + d * (1f - exp(-speed * dt)) + 540f) % 360f - 180f
+    }
+
+    companion object {
+        /** 펫을 그리는 창의 한 변. 어느 쪽으로 누워도 귀와 꼬리까지 들어간다. */
+        const val BODY = 148f
+        private const val GRAVITY = 2400f
+        private const val HOP = 300f
+        private const val HOP_AIR = 2 * HOP / GRAVITY
+        private val SIDES = listOf(1f to 0f, -1f to 0f, 0f to 1f, 0f to -1f)
+    }
+}
