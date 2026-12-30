@@ -7,6 +7,7 @@ import com.kokomasoft.mongle.core.Deed
 import com.kokomasoft.mongle.core.Dream
 import com.kokomasoft.mongle.core.Dreams
 import com.kokomasoft.mongle.core.Lines
+import com.kokomasoft.mongle.core.Moment
 import com.kokomasoft.mongle.core.Mood
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Plan
@@ -25,9 +26,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import java.time.Instant
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 
 internal fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
@@ -267,8 +265,8 @@ internal object PetPrompt {
     private val WEEK = "월화수목금토일"
 
     private fun situation(s: PetState, now: Long) = buildString {
-        val t = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
-        appendLine("지금: ${t.toLocalDate()} ${WEEK[t.dayOfWeek.value - 1]}요일 ${Bond.partOfDay(t.hour)} ${t.hour}시 ${t.minute}분")
+        val t = Moment(now)
+        appendLine("지금: ${t.day} ${WEEK[t.day.weekday]}요일 ${Bond.partOfDay(t.hour)} ${t.hour}시 ${t.minute}분")
         s.chat.lastOrNull()?.let { if (now - it.at > GAP) appendLine("마지막으로 이야기한 때: ${Bond.spoken(it.at, now)}") }
         appendLine("같이 산 지: ${s.ageDays(now)}일째")
         appendLine("배부름 ${s.fullness.toInt()}/100, 기분 ${s.joy.toInt()}/100, 기운 ${s.energy.toInt()}/100, 깨끗함 ${s.clean.toInt()}/100")
@@ -277,8 +275,8 @@ internal object PetPrompt {
         s.ownerName?.let { appendLine("보호자 이름: $it") }
         if (s.story.isNotEmpty()) appendLine("우리 이야기: ${s.story}")
         if (s.memories.isNotEmpty()) appendLine("기억하는 것: ${s.memories.joinToString(" / ")}")
-        val today = t.toLocalDate()
-        s.plans.mapNotNull { p -> Bond.day(p.day)?.let { p to ChronoUnit.DAYS.between(today, it) } }.filter { it.second >= -7 }.forEach { (p, left) ->
+        val today = t.day
+        s.plans.mapNotNull { p -> Bond.day(p.day)?.let { p to today.until(it) } }.filter { it.second >= -7 }.forEach { (p, left) ->
             appendLine(
                 "보호자의 일: ${p.what} (" + when {
                     left > 0 -> "${left}일 뒤"

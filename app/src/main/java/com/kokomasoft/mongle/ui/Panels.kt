@@ -71,6 +71,7 @@ import com.kokomasoft.mongle.art.drawFood
 import com.kokomasoft.mongle.art.drawPet
 import com.kokomasoft.mongle.art.roomColors
 import com.kokomasoft.mongle.core.Accessory
+import com.kokomasoft.mongle.core.ChatLine
 import com.kokomasoft.mongle.core.Food
 import com.kokomasoft.mongle.core.Korean
 import com.kokomasoft.mongle.core.Lang
@@ -79,9 +80,9 @@ import com.kokomasoft.mongle.core.Mood
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.RoomTheme
 import com.kokomasoft.mongle.core.SKIP_QUESTION
-import com.kokomasoft.mongle.core.ChatLine
 import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.core.tr
+import com.kokomasoft.mongle.port.oneDecimal
 
 /** 아래에서 올라오는 종이 판. */
 @Composable
@@ -482,7 +483,7 @@ private fun Heard(m: GameModel) {
         Spacer(Modifier.width(8.dp))
         CuteText(
             when (c?.ok) {
-                true -> tr("{0}가 방금 {1}초 만에 답했어요.", who, "%.1f".format(c.seconds)) + (c.model?.let { "\n" + tr("모델: {0}", it) } ?: "")
+                true -> tr("{0}가 방금 {1}초 만에 답했어요.", who, oneDecimal(c.seconds)) + (c.model?.let { "\n" + tr("모델: {0}", it) } ?: "")
                 false -> tr("{0}가 답하지 못했어요. {1}", who, c.why)
                 null -> tr("로그인은 되어 있어요. 답하는지는 아직 확인하지 않았어요.")
             },

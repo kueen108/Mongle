@@ -9,13 +9,15 @@ import com.kokomasoft.mongle.core.Mood
 import com.kokomasoft.mongle.core.Nature
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Plan
+import com.kokomasoft.mongle.core.SKIP_QUESTION
 import com.kokomasoft.mongle.core.Species
 import com.kokomasoft.mongle.core.Stage
 import com.kokomasoft.mongle.core.Tint
 import com.kokomasoft.mongle.core.Trait
-import com.kokomasoft.mongle.core.SKIP_QUESTION
 import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.core.tr
+import com.kokomasoft.mongle.port.nowMillis
+import kotlin.concurrent.Volatile
 import kotlin.random.Random
 
 /**
@@ -189,7 +191,7 @@ class LocalBrain(private val random: Random = Random.Default) : PetBrain {
     private fun caught(key: String, korean: Regex, t: String) = (if (Words.korean) korean else ear(key))?.find(t)?.groupValues?.drop(1)?.firstOrNull { it.isNotBlank() }?.trim(' ', '.', '!', '。', '！', '~', '।')
 
     /** 앱을 열었을 때, 혼자 있을 때 먼저 건네는 말. */
-    fun greet(s: PetState, awayHours: Float, now: Long = System.currentTimeMillis()): PetReply {
+    fun greet(s: PetState, awayHours: Float, now: Long = nowMillis()): PetReply {
         val q = quirk(s)
         return when {
             s.sleeping -> PetReply(tr("음냐… 조금만 더…"), Mood.SLEEPY)
@@ -245,10 +247,14 @@ class LocalBrain(private val random: Random = Random.Default) : PetBrain {
         /** 이런 말은 놀이로 받지 않고, 기억으로 남기지도 않는다. */
         fun inCrisis(text: String) = CRISIS.any { it in text.replace(" ", "") } || CRISIS_EN.containsMatchIn(text) || ear("crisis")?.containsMatchIn(text) == true
 
-        private val ears = java.util.concurrent.ConcurrentHashMap<Pair<Lang, String>, Regex>()
+        /** 고칠 때마다 새 표로 갈아 끼워서 여러 스레드가 함께 읽어도 된다. */
+        @Volatile private var ears = emptyMap<Pair<Lang, String>, Regex>()
 
         /** 띄어쓰기를 하는 언어는 낱말 첫머리에서만 찾는다. "this" 속의 "hi"에 인사하지 않도록. */
-        private fun ear(key: String): Regex? = Words.find("@$key")?.let { ears.getOrPut(Words.lang to key) { Regex(if (Words.lang.dense) it else "(?<![\\p{L}\\p{M}])(?:$it)", RegexOption.IGNORE_CASE) } }
+        private fun ear(key: String): Regex? = Words.find("@$key")?.let {
+            val name = Words.lang to key
+            ears[name] ?: Regex(if (Words.lang.dense) it else "(?<![\\p{L}\\p{M}])(?:$it)", RegexOption.IGNORE_CASE).also { made -> ears = ears + (name to made) }
+        }
 
         private val CRISIS_EN = Regex("""\b(?:kill(?:ing)? myself|suicid|want to die|end my life|hurt(?:ing)? myself|self[- ]harm)""", RegexOption.IGNORE_CASE)
         private val ANSWER = Regex(""" / [^:：]+[:：] ?(.*)$""")

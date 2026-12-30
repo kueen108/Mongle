@@ -82,7 +82,7 @@ object DoodleReader {
         for (way in intArrayOf(1, -1)) for (shift in 0 until N) {
             var sum = 0f
             for (i in 0 until N) {
-                val q = b[Math.floorMod(shift + way * i, N)]
+                val q = b[(shift + way * i).mod(N)]
                 sum += hypot(a[i].x - q.x, a[i].y - q.y)
                 if (sum >= best) break
             }

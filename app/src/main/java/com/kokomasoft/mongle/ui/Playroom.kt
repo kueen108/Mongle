@@ -144,7 +144,7 @@ class Sprite(val buddy: Buddy, private val random: Random = Random.Default) {
                 }
             }
             Mode.DANCE -> { modeFor -= dt; if (modeFor <= 0f) enter(Mode.IDLE, 0f) }
-            Mode.IDLE -> { vx = 0f; up += (0f - up) * min(1f, 14f * dt); wait -= dt; spin += (Math.round(spin / 360f) * 360f - spin) * min(1f, 9f * dt) }
+            Mode.IDLE -> { vx = 0f; up += (0f - up) * min(1f, 14f * dt); wait -= dt; spin += (kotlin.math.floor(spin / 360f + 0.5f) * 360f - spin) * min(1f, 9f * dt) }
             Mode.NAP -> { up += (0f - up) * min(1f, 14f * dt); if (random.nextFloat() < dt * 0.4f) particles += Particle(Spark.ZZZ, 16f, -height, 9f, -16f, 2.4f, 10f, 6f) }
         }
         if (mode != Mode.HELD && mode != Mode.AIR && abs(x) > edge) { x = x.sign * edge; squashV -= 14f * dt }

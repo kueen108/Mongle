@@ -280,7 +280,7 @@ class Body(
 
         private fun smooth(p: List<Pt>): List<Pt> {
             if (p.size < 8) return p.firstOrNull()?.let { c -> List(12) { val a = it / 12.0 * 2 * PI; Pt(c.x + 2 * kotlin.math.cos(a).toFloat(), c.y + 2 * kotlin.math.sin(a).toFloat()) } }.orEmpty()
-            return p.indices.map { i -> var x = 0f; var y = 0f; for (k in -2..2) { val q = p[Math.floorMod(i + k, p.size)]; x += q.x; y += q.y }; Pt(x / 5, y / 5) }
+            return p.indices.map { i -> var x = 0f; var y = 0f; for (k in -2..2) { val q = p[(i + k).mod(p.size)]; x += q.x; y += q.y }; Pt(x / 5, y / 5) }
         }
 
         private val CROSS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)

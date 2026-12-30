@@ -19,24 +19,23 @@ import com.kokomasoft.mongle.art.drawInk
 import com.kokomasoft.mongle.art.picture
 import com.kokomasoft.mongle.core.Accessory
 import com.kokomasoft.mongle.core.Act
-import com.kokomasoft.mongle.core.DiaryPage
 import com.kokomasoft.mongle.core.Bond
+import com.kokomasoft.mongle.core.Buddy
 import com.kokomasoft.mongle.core.ChatLine
 import com.kokomasoft.mongle.core.Deed
-import com.kokomasoft.mongle.core.Buddy
+import com.kokomasoft.mongle.core.DiaryPage
 import com.kokomasoft.mongle.core.Dream
 import com.kokomasoft.mongle.core.Dreams
-import com.kokomasoft.mongle.core.Ink
-import com.kokomasoft.mongle.core.Nature
-import com.kokomasoft.mongle.core.Sketchbook
-import com.kokomasoft.mongle.core.Tint
 import com.kokomasoft.mongle.core.Food
 import com.kokomasoft.mongle.core.Game
+import com.kokomasoft.mongle.core.Ink
 import com.kokomasoft.mongle.core.Korean
 import com.kokomasoft.mongle.core.Lang
 import com.kokomasoft.mongle.core.Lines
 import com.kokomasoft.mongle.core.Mind
+import com.kokomasoft.mongle.core.Moment
 import com.kokomasoft.mongle.core.Mood
+import com.kokomasoft.mongle.core.Nature
 import com.kokomasoft.mongle.core.PetEngine
 import com.kokomasoft.mongle.core.PetEngine.Refusal
 import com.kokomasoft.mongle.core.PetEngine.say
@@ -48,10 +47,13 @@ import com.kokomasoft.mongle.core.Quest
 import com.kokomasoft.mongle.core.RoomTheme
 import com.kokomasoft.mongle.core.SKIP_QUESTION
 import com.kokomasoft.mongle.core.Settings
+import com.kokomasoft.mongle.core.Sketchbook
 import com.kokomasoft.mongle.core.Species
 import com.kokomasoft.mongle.core.Stage
+import com.kokomasoft.mongle.core.Tint
 import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.core.tr
+import com.kokomasoft.mongle.port.nowMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -60,8 +62,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.Instant
-import java.time.ZoneId
 
 enum class Panel { FOOD, PLAY, CHAT, CLOSET, DIARY, ALBUM, QUEST, TRAVEL, SETTINGS, ROAM }
 
@@ -122,7 +122,7 @@ interface Device {
     fun photo(camera: Boolean, done: (Photo?) -> Unit) = done(null)
     /** AI에게 보낼 JPEG. */
     fun jpeg(image: ImageBitmap): ByteArray? = null
-    fun now(): Long = System.currentTimeMillis()
+    fun now(): Long = nowMillis()
 }
 
 /** 연결한 AI와 마지막으로 이야기해 본 결과. 로그인 여부가 아니라 실제로 답했는지를 말해 준다. */
@@ -225,7 +225,7 @@ class GameModel(
         gptEmail = gpt.email
     }
 
-    private fun day(at: Long) = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+    private fun day(at: Long) = Moment(at).day.toString()
 
     /** 화면이 보일 때마다 부른다. */
     fun resume() {
@@ -388,7 +388,7 @@ class GameModel(
         if (outside) return
         val t = device.now()
         clock = t
-        Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).let { hour = it.hour; month = it.monthValue }
+        Moment(t).let { hour = it.hour; month = it.day.month }
         val p = pet ?: return
         var next = PetEngine.settleForm(PetEngine.tick(p, t))
         PetEngine.arrive(next, t)?.let {

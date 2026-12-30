@@ -75,7 +75,7 @@ class Pal(buddy: Buddy, private val random: Random) {
     fun tap() = sprite.poke()
 
     fun draw(d: DrawScope) = with(d) {
-        val angle = Math.toDegrees(kotlin.math.atan2(rightY, rightX).toDouble()).toFloat()
+        val angle = kotlin.math.atan2(rightY, rightX) * 180f / kotlin.math.PI.toFloat()
         val o = Offset(baseX + rightX * sprite.x * SIZE, baseY + rightY * sprite.x * SIZE)
         rotate(angle, o) {
             drawBuddy(sprite.body, sprite.pose, o, sprite.scale * SIZE * shrink, shadow = sprite.mode != Sprite.Mode.ON_HEAD)

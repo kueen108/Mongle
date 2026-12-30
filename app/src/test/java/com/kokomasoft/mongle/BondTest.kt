@@ -6,6 +6,7 @@ import com.kokomasoft.mongle.ai.Shape
 import com.kokomasoft.mongle.ai.Thinker
 import com.kokomasoft.mongle.ai.Turn
 import com.kokomasoft.mongle.core.Bond
+import com.kokomasoft.mongle.core.Day
 import com.kokomasoft.mongle.core.Deed
 import com.kokomasoft.mongle.core.PetEngine
 import com.kokomasoft.mongle.core.PetEngine.say
@@ -21,7 +22,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -92,12 +92,12 @@ class BondTest {
 
     @Test fun `지난 일은 며칠 안에 한 번만 먼저 묻는다`() {
         var p = Bond.promise(pet, Plan("치과", "2026-12-28"))
-        assertNull(Bond.overdue(p, LocalDate.of(2026, 12, 28)))
-        val due = Bond.overdue(p, LocalDate.of(2026, 12, 29))!!
+        assertNull(Bond.overdue(p, Day(2026, 12, 28)))
+        val due = Bond.overdue(p, Day(2026, 12, 29))!!
         assertTrue("치과" in LocalBrain().greet(p.copy(fullness = 80f), 10f, now + 24 * hour).say)
         p = Bond.asked(p, due)
-        assertNull(Bond.overdue(p, LocalDate.of(2026, 12, 29)))
-        assertNull(Bond.overdue(Bond.promise(pet, Plan("치과", "2026-12-01")), LocalDate.of(2026, 12, 29)))
+        assertNull(Bond.overdue(p, Day(2026, 12, 29)))
+        assertNull(Bond.overdue(Bond.promise(pet, Plan("치과", "2026-12-01")), Day(2026, 12, 29)))
         assertTrue(Bond.promise(pet, Plan("언젠가", "나중에")).plans.isEmpty())
     }
 

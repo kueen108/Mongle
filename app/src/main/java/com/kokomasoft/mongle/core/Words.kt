@@ -1,8 +1,9 @@
 package com.kokomasoft.mongle.core
 
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.kokomasoft.mongle.port.formatDay
+import com.kokomasoft.mongle.port.langFile
+import kotlin.concurrent.Volatile
+
 
 /**
  * 앱이 말하는 언어. 한국어가 원문이고, 나머지는 resources/lang/[tag].tsv에 "원문<탭>번역"으로 들어 있다.
@@ -38,11 +39,13 @@ enum class Lang(val tag: String, val label: String, val english: String, val dat
         fun of(tags: List<String>): Lang = tags.firstNotNullOfOrNull(::one) ?: EN
 
         private fun one(tag: String): Lang? {
-            val l = Locale.forLanguageTag(tag)
-            return when (l.language) {
-                "zh" -> if (l.script == "Hant" || l.script.isEmpty() && l.country in setOf("TW", "HK", "MO")) ZH_TW else ZH_CN
+            val parts = tag.replace('_', '-').split('-')
+            val language = parts[0].lowercase()
+            val script = parts.drop(1).firstOrNull { it.length == 4 && it.all(Char::isLetter) }
+            return when (language) {
+                "zh" -> if (script.equals("Hant", true) || script == null && parts.drop(1).any { it.uppercase() in setOf("TW", "HK", "MO") }) ZH_TW else ZH_CN
                 "in" -> ID
-                else -> entries.firstOrNull { it.tag.substringBefore('-') == l.language }
+                else -> entries.firstOrNull { it.tag.substringBefore('-') == language }
             }
         }
     }
@@ -65,16 +68,14 @@ object Words {
 
     fun read(lang: Lang): Map<String, String> {
         if (lang == Lang.KO) return emptyMap()
-        val file = Words::class.java.getResourceAsStream("/lang/${lang.tag}.tsv") ?: return emptyMap()
-        return file.bufferedReader().useLines { lines ->
-            lines.filter { '\t' in it }.associate { it.substringBefore('\t').replace("\\n", "\n") to it.substringAfter('\t').replace("\\n", "\n") }
-        }
+        return langFile(lang.tag).orEmpty().lineSequence().filter { '\t' in it }
+            .associate { it.substringBefore('\t').replace("\\n", "\n") to it.substringAfter('\t').replace("\\n", "\n") }
     }
 
     /** "2026-12-28"처럼 적어 둔 날. 읽을 수 없으면 그대로 보여 준다. */
-    fun monthDay(day: String): String = runCatching { monthDay(LocalDate.parse(day)) }.getOrDefault(day)
+    fun monthDay(day: String): String = Day.parse(day)?.let(::monthDay) ?: day
 
-    fun monthDay(day: LocalDate): String = DateTimeFormatter.ofPattern(lang.date, Locale.forLanguageTag(lang.tag)).format(day)
+    fun monthDay(day: Day): String = formatDay(day, lang.date, lang.tag)
 }
 
 private val HOLE = Regex("""\{(\d)\}""")

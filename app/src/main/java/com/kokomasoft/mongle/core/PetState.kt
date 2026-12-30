@@ -126,7 +126,7 @@ data class PetState(
     val nextForm: Form get() = form ?: Form.of(species, trait ?: traits.maxByOrNull { it.value }?.key ?: Trait.CUDDLY)
 
     /** 오늘 놀러 온 마을 친구. 날마다 바뀐다. */
-    val visitor: Friend? get() = if (friends.isEmpty() || trip != null) null else friends[Math.floorMod(today.hashCode(), friends.size)]
+    val visitor: Friend? get() = if (friends.isEmpty() || trip != null) null else friends[today.hashCode().mod(friends.size)]
 
     /** 돌봄이 가장 급한 순서로 본 지금 기분. */
     val mood: Mood

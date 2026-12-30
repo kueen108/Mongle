@@ -1,8 +1,11 @@
 package com.kokomasoft.mongle.ai
 
 import com.kokomasoft.mongle.core.tr
+import com.kokomasoft.mongle.port.Io
+import com.kokomasoft.mongle.port.NetException
+import com.kokomasoft.mongle.port.http
+import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -13,10 +16,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.Base64
 
 /**
  * Claude로 생각하는 두뇌. 말과 함께 표정, 몸짓, 기억할 사실을 정해진 JSON으로 받는다.
@@ -68,34 +67,27 @@ class ClaudeBrain(
     /** Haiku 계열은 서버 쪽 대체 모델 기능이 없다. */
     private val supportsFallback get() = !model.startsWith("claude-haiku")
 
-    private suspend fun post(body: String): JsonObject = withContext(Dispatchers.IO) {
+    private suspend fun post(body: String): JsonObject = withContext(Io) {
         try {
-            val c = URL(endpoint).openConnection() as HttpURLConnection
-            try {
-                c.requestMethod = "POST"
-                c.connectTimeout = 10_000
-                c.readTimeout = 60_000
-                c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json")
-                c.setRequestProperty("x-api-key", apiKey)
-                c.setRequestProperty("anthropic-version", "2026-10-21")
-                if (supportsFallback) c.setRequestProperty("anthropic-beta", "server-side-fallback-2026-07-01")
-                c.outputStream.use { it.write(body.toByteArray()) }
-                when (val code = c.responseCode) {
-                    200 -> Json.parseToJsonElement(c.inputStream.bufferedReader().readText()).jsonObject
-                    401, 403 -> throw BrainException(tr("API 키가 맞지 않아요. 설정에서 확인해 주세요."))
-                    429 -> throw BrainException(tr("지금은 말을 너무 많이 했어요. 잠시 뒤에 다시 불러 주세요."))
-                    in 500..599 -> throw BrainException(tr("Claude 서버가 바빠요. 잠시 뒤에 다시 불러 주세요."), passing = true)
-                    else -> throw BrainException(tr("Claude 연결에 문제가 있어요. (오류 {0})", code))
-                }
-            } finally {
-                c.disconnect()
+            val headers = buildMap {
+                put("Content-Type", "application/json")
+                put("x-api-key", apiKey)
+                put("anthropic-version", "2026-10-21")
+                if (supportsFallback) put("anthropic-beta", "server-side-fallback-2026-07-01")
+            }
+            val got = http(endpoint, headers, body, readTimeout = 60_000)
+            when (val code = got.status) {
+                200 -> Json.parseToJsonElement(got.text).jsonObject
+                401, 403 -> throw BrainException(tr("API 키가 맞지 않아요. 설정에서 확인해 주세요."))
+                429 -> throw BrainException(tr("지금은 말을 너무 많이 했어요. 잠시 뒤에 다시 불러 주세요."))
+                in 500..599 -> throw BrainException(tr("Claude 서버가 바빠요. 잠시 뒤에 다시 불러 주세요."), passing = true)
+                else -> throw BrainException(tr("Claude 연결에 문제가 있어요. (오류 {0})", code))
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: BrainException) {
             throw e
-        } catch (e: IOException) {
+        } catch (e: NetException) {
             throw BrainException(tr("인터넷 연결이 끊겼어요. 연결을 확인해 주세요."), e, passing = true)
         } catch (e: IllegalArgumentException) {
             // 깨진 JSON이나 헤더에 넣을 수 없는 키
@@ -110,7 +102,7 @@ class ClaudeBrain(
             else putJsonArray("content") {
                 add(buildJsonObject {
                     put("type", "image")
-                    putJsonObject("source") { put("type", "base64"); put("media_type", "image/jpeg"); put("data", Base64.getEncoder().encodeToString(t.image)) }
+                    putJsonObject("source") { put("type", "base64"); put("media_type", "image/jpeg"); put("data", Base64.encode(t.image)) }
                 })
                 add(buildJsonObject { put("type", "text"); put("text", t.text) })
             }

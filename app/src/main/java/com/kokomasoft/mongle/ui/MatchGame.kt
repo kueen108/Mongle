@@ -162,7 +162,7 @@ private fun CardView(c: MatchGame.Card, frame: () -> Long, modifier: Modifier, t
     frame()
     val face = c.turn > 0.5f
     val r = CornerRadius(size.width * 0.2f)
-    scale(maxOf(0.04f, abs(cos(c.turn * Math.PI.toFloat()))), 1f) {
+    scale(maxOf(0.04f, abs(cos(c.turn * kotlin.math.PI.toFloat()))), 1f) {
         drawRoundRect(if (face) (if (c.done) Color(0xFF9CD3AA) else Color(0xFFE2C3B2)) else Color(0xFFE77B8E), size = size, cornerRadius = r)
         val e = size.width * 0.045f
         drawRoundRect(if (face) (if (c.done) Color(0xFFE4F7E8) else Color(0xFFFFFBF6)) else Color(0xFFFFB3C0), Offset(e, e), Size(size.width - e * 2, size.height - e * 3.2f), CornerRadius(size.width * 0.165f))

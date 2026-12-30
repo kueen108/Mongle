@@ -55,6 +55,7 @@ import com.kokomasoft.mongle.core.Food
 import com.kokomasoft.mongle.core.Form
 import com.kokomasoft.mongle.core.Game
 import com.kokomasoft.mongle.core.Korean
+import com.kokomasoft.mongle.core.Moment
 import com.kokomasoft.mongle.core.PetEngine
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Place
@@ -67,8 +68,6 @@ import com.kokomasoft.mongle.core.Trait
 import com.kokomasoft.mongle.core.Trip
 import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.core.tr
-import java.time.Instant
-import java.time.ZoneId
 
 private fun span(minutes: Int) = if (minutes < 60) tr("{0}분", minutes) else if (minutes % 60 == 0) tr("{0}시간", minutes / 60) else tr("{0}시간 {1}분", minutes / 60, minutes % 60)
 
@@ -342,7 +341,7 @@ private fun Village(m: GameModel, pet: PetState) = Column(Modifier.verticalScrol
     }
 }
 
-private fun dateOf(at: Long) = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().let(Words::monthDay)
+private fun dateOf(at: Long) = Words.monthDay(Moment(at).day)
 
 /** 엽서 한 장을 크게 펼쳐 본다. */
 @Composable

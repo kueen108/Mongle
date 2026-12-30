@@ -1,10 +1,6 @@
 package com.kokomasoft.mongle.core
 
 import kotlinx.serialization.Serializable
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import kotlin.math.ln
 
 /** 펫이 말하면서 스스로 하기로 한 행동. */
@@ -92,24 +88,24 @@ object Bond {
     }
 
     /** 지났는데 아직 어땠는지 못 들은 일. 너무 오래된 일은 새삼 묻지 않는다. */
-    fun overdue(s: PetState, today: LocalDate): Plan? =
-        s.plans.lastOrNull { !it.asked && day(it.day)?.let { d -> ChronoUnit.DAYS.between(d, today) in 1..7 } == true }
+    fun overdue(s: PetState, today: Day): Plan? =
+        s.plans.lastOrNull { !it.asked && day(it.day)?.let { d -> d.until(today) in 1..7 } == true }
 
     fun asked(s: PetState, plan: Plan): PetState = s.copy(plans = s.plans.map { if (it == plan) it.copy(asked = true) else it })
 
-    fun day(text: String): LocalDate? = runCatching { LocalDate.parse(text.trim()) }.getOrNull()
+    fun day(text: String): Day? = Day.parse(text.trim())
 
-    fun date(at: Long): LocalDate = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+    fun date(at: Long): Day = Moment(at).day
 
     /** "어제 밤"처럼 사람이 떠올리는 방식으로 쓴 시각. */
     fun spoken(at: Long, now: Long): String {
-        val t = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
-        val day = when (val n = ChronoUnit.DAYS.between(t.toLocalDate(), date(now))) {
+        val t = Moment(at)
+        val day = when (val n = t.day.until(date(now))) {
             0L -> "오늘"
             1L -> "어제"
             2L -> "그저께"
             in 3L..6L -> "${n}일 전"
-            else -> "${t.monthValue}월 ${t.dayOfMonth}일"
+            else -> "${t.day.month}월 ${t.day.dom}일"
         }
         return "$day ${partOfDay(t.hour)}"
     }

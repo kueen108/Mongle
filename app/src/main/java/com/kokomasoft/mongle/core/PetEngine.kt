@@ -235,7 +235,7 @@ object PetEngine {
     /** 하루에 한 번, 펫이 물어볼 질문을 정한다. 이미 물어봤으면 null. */
     fun ask(s: PetState, now: Long): PetState? {
         if (s.askedDay == s.today) return null
-        val q = DAILY_QUESTIONS[Math.floorMod(s.today.hashCode() + s.bornAt.toInt(), DAILY_QUESTIONS.size)]
+        val q = DAILY_QUESTIONS[(s.today.hashCode() + s.bornAt.toInt()).mod(DAILY_QUESTIONS.size)]
         return s.copy(askedDay = s.today, question = tr(q)).say(true, tr(q), now)
     }
 
