@@ -2,9 +2,7 @@
 
 [한국어](PRIVACY.md)
 
-> Draft. Fill in the brackets and review before release.
-
-Effective date: [date]
+Effective date: December 30, 2026
 
 1. **Stored on your device**: your pet's state, conversations, the facts your pet remembers (such as your name and likes), diary pages and postcards are stored on your device.
 2. **Backup and moving**: if Google backup is on, this information may be backed up to your Google account. If you use "Moving", it is saved as a file in the place you choose. API keys and sign-in tokens are never backed up or written to that file.
@@ -15,4 +13,4 @@ Effective date: [date]
 7. **Ads and analytics**: the app has no ads and no analytics.
 8. **Children**: connecting ChatGPT is only for people aged 14 or over.
 9. **Deletion**: you can delete conversations, remembered facts and keys in the app settings. Uninstalling the app deletes everything stored on the device.
-10. **Contact**: [developer name], [email]
+10. **Contact**: Kokomasoft, kokomasoft@gmail.com
