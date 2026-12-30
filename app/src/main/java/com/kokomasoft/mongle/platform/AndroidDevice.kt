@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.net.Uri
+import android.widget.Toast
 import android.provider.Settings
 import androidx.compose.ui.graphics.ImageBitmap
 import com.kokomasoft.mongle.BuildConfig
@@ -16,6 +17,7 @@ import com.kokomasoft.mongle.core.Postcard
 import com.kokomasoft.mongle.core.Reports
 import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.ui.Device
+import com.kokomasoft.mongle.core.tr
 import com.kokomasoft.mongle.ui.Photo
 import com.kokomasoft.mongle.ui.Sfx
 import com.kokomasoft.mongle.ui.Spot
@@ -152,7 +154,7 @@ class AndroidDevice(private val context: Context) : Device {
                 val p = Snap.read(context, uri)
                 // 보여 준 사진은 파일로 남기지 않는다.
                 Snap.clear(context)
-                main.post { done(p) }
+                main.post { if (p == null) Toast.makeText(context, tr("사진을 열 수 없어요."), Toast.LENGTH_SHORT).show(); done(p) }
             }
         }
         if (camera) takePhoto(Snap.place(context), ::read) else pickPhoto(::read)
