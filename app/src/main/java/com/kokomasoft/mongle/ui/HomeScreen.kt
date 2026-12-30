@@ -12,7 +12,10 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,7 +41,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -52,6 +57,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -85,6 +91,7 @@ fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, runn
         PetStage(
             pet, m.anim, DayPhase.of(m.hour), m.foam,
             onStroke = m::stroke, onPoke = m::poke, onPoop = m::poop, onScrub = m::scrub, onVisitor = m::greetVisitor, season = Season.of(m.month), away = m.outside,
+            onSqueeze = m::squeezed, onBuddy = m::touchBuddy, room = m.playroom, depth = m.depth,
             modifier = Modifier.fillMaxSize().offset { IntOffset(0, -lift.roundToPx()) }, running = running,
         )
 
@@ -108,6 +115,19 @@ fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, runn
             }
         }) { if (pet.trip == null && !m.outside) Bubble(m.bubble, (m.thinking || m.stirring) && m.bubble == null) }
 
+        if (pet.sleeping && pet.trip == null && !m.outside && m.bubble == null && m.panel == null) DreamBubble(m, Modifier.align(Alignment.TopCenter).offset(y = headTop - 104.dp))
+
+        // 펫이 들여다보는 사진.
+        AnimatedVisibility(m.photo != null && m.panel == Panel.CHAT, Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = maxHeight * STAND_AT - u * 60f - 40.dp - lift), enter = scaleIn(spring(Spring.DampingRatioMediumBouncy)) + fadeIn(), exit = scaleOut() + fadeOut()) {
+            var last by remember { mutableStateOf<Photo?>(null) }
+            m.photo?.let { last = it }
+            last?.let { p ->
+                Box(Modifier.rotate(-7f).background(Color.White, RoundedCornerShape(8.dp)).border(2.dp, Tone.Edge, RoundedCornerShape(8.dp)).clickable { m.hidePhoto() }.padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 20.dp)) {
+                    Image(p.image, tr("펫에게 보여 준 사진"), Modifier.size(92.dp).clip(RoundedCornerShape(4.dp)), contentScale = ContentScale.Crop)
+                }
+            }
+        }
+
         pet.trip?.let { AwayCard(m, pet, it, Modifier.align(Alignment.Center).padding(horizontal = 34.dp)) }
 
         if (m.foam == null) {
@@ -119,11 +139,19 @@ fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, runn
                 }
             }
             if (m.panel != Panel.CHAT && m.panel != Panel.CLOSET) Column(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 10.dp)) {
-                if (pet.trip == null) JellyButton({ m.goOut() }, tr("마실. 홈 화면으로 내보내기"), Modifier.align(Alignment.End).padding(end = 14.dp, bottom = 8.dp).size(66.dp, 72.dp), radius = 24.dp, padding = PaddingValues(0.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                JellyButton({ m.openSketch() }, tr("그리기. 그린 그림이 살아나요"), Modifier.size(66.dp, 72.dp), radius = 24.dp, padding = PaddingValues(0.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        GlyphIcon(Glyph.CRAYON, 38.dp)
+                        CuteText(tr("그리기"), 12, maxLines = 1)
+                    }
+                }
+                if (pet.trip == null) JellyButton({ m.goOut() }, tr("마실. 홈 화면으로 내보내기"), Modifier.size(66.dp, 72.dp), radius = 24.dp, padding = PaddingValues(0.dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Canvas(Modifier.size(34.dp, 38.dp)) { drawHomeDoor(Offset(size.width / 2, size.height - 1f), size.height / 100f, 1f) }
                         CuteText(tr("마실"), 12, maxLines = 1)
                     }
+                }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     SideButton(Glyph.QUEST, tr("할 일"), badge = pet.quests.count { PetEngine.ready(pet, it) }) { m.open(Panel.QUEST) }

@@ -246,6 +246,13 @@ class ChatGptTest {
         assertEquals(listOf("user", "assistant", "user", "assistant", "user"), body["input"]!!.jsonArray.map { it.jsonObject["role"]!!.jsonPrimitive.content })
     }
 
+    @Test fun `사진은 JPEG 주소로 보낸다`() = runBlocking {
+        brain().see(pet, "이것 봐!", byteArrayOf(1, 2, 3), 10)
+        val parts = Json.parseToJsonElement(hits.last().body).jsonObject["input"]!!.jsonArray.last().jsonObject["content"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("input_text", "input_image"), parts.map { it["type"]!!.jsonPrimitive.content })
+        assertEquals("data:image/jpeg;base64,AQID", parts[1]["image_url"]!!.jsonPrimitive.content)
+    }
+
     @Test fun `토큰을 거절당하면 새 토큰으로 다시 한다`() = runBlocking {
         respond = { if (it.headers["authorization"] == "Bearer access-1") 401 to "{}" else 200 to sse(GOOD) }
         assertEquals("맛있겠다냥", brain("gpt-b").reply(pet, "안녕").say)

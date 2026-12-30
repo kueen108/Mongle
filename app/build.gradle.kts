@@ -19,8 +19,8 @@ android {
         applicationId = providers.gradleProperty("mongle.appId").getOrElse("com.kokomasoft.mongle")
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.5"
+        versionCode = 8
+        versionName = "1.6"
         // 스토어에 내기 전에 gradle.properties에서 채운다.
         buildConfigField("String", "REPORT_URL", "\"${providers.gradleProperty("mongle.reportUrl").getOrElse("")}\"")
         buildConfigField("String", "SOURCE_URL", "\"${providers.gradleProperty("mongle.sourceUrl").getOrElse("")}\"")

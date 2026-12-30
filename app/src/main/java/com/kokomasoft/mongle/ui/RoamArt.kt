@@ -40,6 +40,7 @@ import com.kokomasoft.mongle.art.petShape
 import com.kokomasoft.mongle.core.Doodle
 import com.kokomasoft.mongle.core.DoodleReader
 import com.kokomasoft.mongle.core.Food
+import com.kokomasoft.mongle.core.Korean
 import com.kokomasoft.mongle.core.Pt
 import com.kokomasoft.mongle.core.tr
 import kotlin.math.PI
@@ -68,6 +69,8 @@ private fun path(p: List<Pt>, close: Boolean = false) = Path().apply { moveTo(p[
 fun DrawScope.drawRoamer(r: Roam) {
     if (r.shrink <= 0f) return
     rotate(r.angle, Offset(r.footX, r.footY)) { drawRoamer(r, r.pose(), r.footX, r.footY, r.scale * r.shrink) }
+    // 손가락은 펫을 누르는 것이므로 큰 창이 아니라 펫의 창에 그려야 몸 위에 놓인다.
+    if (r.guide) { val t = r.guideAge % Roam.GUIDE_BEAT; val up = 1f - smooth(t, 0.15f, 0.45f) + smooth(t, 2.0f, 2.3f); finger(Offset(r.x + 5f, r.y + 7f + 7f * up), 0.86f + 0.07f * up, r.guideShade) }
 }
 
 private fun DrawScope.drawRoamer(r: Roam, pose: PetPose, x: Float, y: Float, unit: Float) {
@@ -166,17 +169,71 @@ fun DrawScope.drawStageLayer(r: Roam, text: TextMeasurer, font: FontFamily) {
         for (i in Roam.Item.entries) {
             val o = r.menuSpot(i)
             drawCircle(Tone.Edge, 35f, Offset(o.x, o.y + 3f)); drawCircle(Tone.Paper, 34f, Offset(o.x, o.y))
-            val icon = Offset(o.x, o.y - 7f)
-            when (i) {
-                Roam.Item.CRAYON -> crayonIcon(icon)
-                Roam.Item.SNACK -> drawFood(Food.ONIGIRI, icon, 32f)
-                Roam.Item.HIDE -> hideIcon(icon)
-                Roam.Item.HOME -> homeIcon(icon)
-            }
+            menuIcon(i, Offset(o.x, o.y - 7f))
             word(text, font, i.label, 12f, Tone.Ink, Offset(o.x, o.y + 19f))
         }
     }
+    if (r.guide) guide(r, text, font)
     r.bubble?.let { if (!r.menu && !r.drawing && r.big == null) bubble(r, it, text, font) }
+}
+
+private fun DrawScope.menuIcon(i: Roam.Item, o: Offset) = when (i) {
+    Roam.Item.CRAYON -> crayonIcon(o)
+    Roam.Item.SNACK -> drawFood(Food.ONIGIRI, o, 32f)
+    Roam.Item.HIDE -> hideIcon(o)
+    Roam.Item.HOME -> homeIcon(o)
+}
+
+private fun smooth(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+private val Roam.guideShade get() = min(1f, guideAge / 0.3f) * ((Roam.GUIDE - guideAge) / 0.5f).coerceIn(0f, 1f)
+
+/** 처음 나온 날의 안내. 손가락이 펫을 꾹 누르면 테두리가 차오르고, 다 차면 카드에 메뉴가 뿅 나타난다. */
+private fun DrawScope.guide(r: Roam, text: TextMeasurer, font: FontFamily) {
+    val a = r.guideShade
+    val t = r.guideAge % Roam.GUIDE_BEAT
+    val full = if (t < 2.0f) ((t - 0.45f) / 0.75f).coerceIn(0f, 1f) else 1f - smooth(t, 2.0f, 2.3f)
+    // 한 번 다 누른 뒤로는 메뉴가 계속 보인다.
+    val shown = if (r.guideAge > Roam.GUIDE_BEAT) 1f else ((t - 1.2f) / 0.6f).coerceIn(0f, 1f)
+
+    val o = Offset(r.x, r.y); val ring = r.half + 13f
+    drawCircle(Color.White.copy(alpha = 0.55f * a), ring, o, style = pen(9f)); drawCircle(Color(0xFFFFC3CC).copy(alpha = a), ring, o, style = pen(5f))
+    if (full > 0f) drawArc(Color(0xFFFF6F8A).copy(alpha = a), -90f, 360f * full, false, Offset(o.x - ring, o.y - ring), Size(ring * 2, ring * 2), style = pen(5.6f))
+    if (full >= 1f) { val g = ((t - 1.2f) / 0.5f).coerceIn(0f, 1f); drawCircle(Color(0xFFFF6F8A).copy(alpha = 0.5f * (1f - g) * a), ring + 22f * g, o, style = pen(4f)) }
+
+    // 카드
+    val title = text.measure(androidx.compose.ui.text.AnnotatedString(keepWords(tr("{0} 꾹 눌러 보세요", Korean.eul(r.pet.name)))), TextStyle(fontFamily = font, fontSize = 18.sp, lineHeight = 23.sp, color = Tone.Ink, textAlign = TextAlign.Center), constraints = Constraints(maxWidth = 250))
+    val sub = text.measure(androidx.compose.ui.text.AnnotatedString(keepWords(tr("누르고 있으면 메뉴가 열려요"))), TextStyle(fontFamily = font, fontSize = 14.sp, lineHeight = 19.sp, color = Tone.Soft, textAlign = TextAlign.Center), constraints = Constraints(maxWidth = 250))
+    val w = min(r.width - 24f, 286f); val h = 16f + title.size.height + 3f + sub.size.height + 10f + 58f + 12f
+    val x0 = (r.x - w / 2).coerceIn(12f, maxOf(12f, r.width - w - 12f))
+    val above = r.y - ring - 22f - h > 34f
+    val y0 = if (above) r.y - ring - 22f - h else r.y + ring + 64f
+    val c = CornerRadius(26f)
+    drawRoundRect(Tone.Edge.copy(alpha = a), Offset(x0, y0 + 3f), Size(w, h), c); drawRoundRect(Tone.Paper.copy(alpha = a), Offset(x0, y0), Size(w, h), c)
+    drawText(title, topLeft = Offset(x0 + (w - title.size.width) / 2, y0 + 16f), alpha = a)
+    drawText(sub, topLeft = Offset(x0 + (w - sub.size.width) / 2, y0 + 19f + title.size.height), alpha = a)
+    val row = y0 + h - 12f - 58f
+    for (i in Roam.Item.entries) {
+        val k = (shown * 1.6f - i.ordinal * 0.2f).coerceIn(0f, 1f).let { it * (1.45f - 0.45f * it) }
+        val at = Offset(x0 + w * (i.ordinal + 0.5f) / Roam.Item.entries.size, row + 20f)
+        drawCircle(Color(0xFFFBEBDD).copy(alpha = a), 21f, at)
+        if (k * a > 0.05f) { scale(k * a, k * a, at) { menuIcon(i, at) }; if (k > 0.6f) word(text, font, i.label, 12f, Tone.Ink.copy(alpha = a), Offset(at.x, row + 51f)) }
+    }
+}
+
+/** 화면을 누르는 손가락. [tip]이 닿는 자리다. */
+private fun DrawScope.finger(tip: Offset, k: Float, a: Float) = rotate(-22f, tip) {
+    withTransform({ translate(tip.x, tip.y); scale(k, k, Offset.Zero) }) {
+        val hand = Path().apply {
+            // 검지, 접은 손가락 셋, 손목, 엄지
+            moveTo(-7.5f, 2f); cubicTo(-7.5f, -8f, 7.5f, -8f, 7.5f, 2f); lineTo(7.5f, 24f)
+            cubicTo(9f, 19f, 18f, 20f, 18f, 27f); cubicTo(20f, 23f, 28f, 25f, 27f, 32f); cubicTo(30f, 29f, 36f, 32f, 35f, 38f)
+            lineTo(34f, 54f); cubicTo(33f, 66f, 26f, 72f, 14f, 72f); cubicTo(2f, 72f, -4f, 66f, -9f, 58f)
+            lineTo(-20f, 42f); cubicTo(-24f, 34f, -15f, 29f, -10f, 35f); lineTo(-7.5f, 38f); close()
+        }
+        drawPath(hand, Color.White.copy(alpha = a), style = pen(7f)); drawPath(hand, Color(0xFFFFF3E8).copy(alpha = a)); drawPath(hand, InkSoft.copy(alpha = a), style = pen(2.4f))
+        for (x in listOf(18f, 27f)) drawLine(InkSoft.copy(alpha = 0.7f * a), Offset(x, 30f), Offset(x - 0.6f, 38f), 2f, StrokeCap.Round)
+        drawOval(Color(0xFFFFC3B8).copy(alpha = a), Offset(-4.2f, -3.6f), Size(8.4f, 8f))
+    }
 }
 
 /** 유리에 눌린 볼. 닿은 자리가 하얗게 납작해진다. */

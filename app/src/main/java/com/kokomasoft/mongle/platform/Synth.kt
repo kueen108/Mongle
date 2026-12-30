@@ -26,6 +26,9 @@ object Synth {
         Sfx.GROW -> listOf(523f, 659f, 784f, 1047f, 1319f).mapIndexed { i, f -> Note(i * 0.11f, if (i == 4) 0.7f else 0.2f, f, f, 0.36f) }
         Sfx.NOPE -> listOf(Note(0f, 0.12f, 340f, 280f, 0.4f), Note(0.15f, 0.2f, 280f, 200f, 0.4f))
         Sfx.CATCH -> listOf(Note(0f, 0.06f, 784f, 1047f, 0.4f), Note(0.06f, 0.12f, 1175f, 1319f, 0.4f))
+        Sfx.LIFE -> listOf(Note(0f, 0.5f, 220f, 660f, 0.22f, 0.25f)) + listOf(784f, 988f, 1175f, 1568f, 1976f, 2349f).mapIndexed { i, f -> Note(0.34f + i * 0.07f, 0.5f, f, f, 0.2f) }
+        Sfx.SQUISH -> listOf(Note(0f, 0.16f, 300f, 620f, 0.35f, 0.12f), Note(0.10f, 0.14f, 560f, 380f, 0.3f, 0.08f))
+        Sfx.DREAM -> listOf(523f, 659f, 988f, 1319f).mapIndexed { i, f -> Note(i * 0.16f, 1.1f, f, f, 0.2f) }
         Sfx.OUCH -> listOf(Note(0f, 0.24f, 520f, 160f, 0.45f, 0.1f))
     }
 

@@ -772,3 +772,89 @@ ChatGPT 로그인을 기다리고 있어요	In attesa dell'accesso a ChatGPT
 @tomorrow	domani ho (?:una? |un['’]|il |la |l['’])?(.{2,28}?)(?:[.!]|$)|ho (?:una? |un['’]|il |la |l['’])?(.{2,28}?) domani
 @trip	viagg|vacanz
 @whoami	come mi chiamo|chi sono|il mio nome
+통통 튀는 아이	Un tipetto saltellante
+데굴데굴 구르는 아이	Un tipetto rotolante
+흐느적 춤추는 아이	Un ballerino ondeggiante
+꿈틀꿈틀 느긋한 아이	Un vermetto tranquillo
+후다닥 달리는 아이	Un tipetto velocissimo
+통통이	Boing
+폴짝이	Saltino
+데굴이	Rotolo
+동글이	Puntino
+살랑이	Brezza
+하늘이	Celestino
+꼬물이	Vermetto
+말랑이	Morbidino
+쌩쌩이	Zuum
+번쩍이	Lampo
+그리기	Disegna
+그리기. 그린 그림이 살아나요	Disegna. Il tuo disegno prende vita
+마법 스케치북	Album magico
+그림 그리는 종이	Foglio da disegno
+아무거나 그려 보세요.\n숨을 불어넣으면 살아나요!	Disegna quello che vuoi.\nSoffiaci sopra e prende vita!
+그림은 이름을 지을 때 연결한 AI에게도 보여 줘요.	Per scegliere il nome, il disegno viene mostrato anche alla tua IA collegata.
+가는 크레용	Pastello sottile
+보통 크레용	Pastello medio
+굵은 크레용	Pastello grosso
+크레용 {0}번	Pastello {0}
+한 획 지우기	Annulla tratto
+꾹 눌러 숨 불어넣기	Tieni premuto per dargli vita
+후우우…	Fuuuu…
+살아났어요!	È vivo!
+{0} 그림을 보며 이름을 생각하고 있어요…	{0} guarda il disegno e pensa a un nome…
+{0}의 생각: {1}!	{0} pensa che sia: {1}!
+집에 데려가기	Porta a casa
+스케치북 친구들	Amici dell'album
+방으로 부르기	Chiama in camera
+쉬게 하기	Fai riposare
+지우기	Cancella
+스케치북이 꽉 찼어요. 한 친구를 지우면 새로 그릴 수 있어요.	L'album è pieno. Cancella un amico per disegnarne un altro.
+보호자의 그림에서 {0} 태어났다	{0} è nato da un disegno
+{0}? 우리 이제 친구야!	{0}? Ora siamo amici!
+종이에서 나왔어! 나도 종이에서 왔나?	È uscito dalla carta! Anch'io vengo dalla carta?
+{0}! 내 머리 위에 앉아 볼래?	{0}! Vuoi sederti sulla mia testa?
+{0}! 같이 놀자!	{0}! Giochiamo!
+낑겨어어…!	Sono schiacciaaato…!
+으브브브! 볼이 접혔어!	Bwbwbw! Mi si sono piegate le guance!
+좁아! 근데 좀 아늑해!	È stretto! Però è accogliente!
+푸하! 살았다!	Uff! Salvo!
+한 번 더 해 줘!	Ancora una volta!
+휴우, 책갈피가 되는 줄 알았어.	Uff, stavo per diventare un segnalibro.
+꿈속 들여다보기	Sbircia nel sogno
+{0}의 꿈	Il sogno di {0}
+손가락으로 이끌어 꿈 조각을 잡아 보세요	Guida con il dito per prendere i pezzetti di sogno
+살며시 나가기	Esci in punta di piedi
+좋은 꿈이었어요	Che bel sogno
+깨어나면 {0}도 이 꿈을 기억할 거예요.	{0} ricorderà questo sogno al risveglio.
+꿈 조각이 코인 {0}개로 바뀌었어요.	I pezzetti di sogno sono diventati {0} monete.
+꿈속에서 너를 만났다	Ti ho incontrato in sogno
+나 네가 나오는 꿈 꿨어! 진짜야!	Ti ho sognato! Davvero!
+{0} 산처럼 커졌어. 꼭대기부터 냠.	{0} grande come una montagna! Comincio dalla cima. Gnam.
+하늘에서 {0} 비가 내려. 입만 벌리면 돼.	Piove: {0}! Basta aprire la bocca.
+{0} 집채만큼 커졌어. 머리 위에 태워 준대!	{0} è grande come una casa e mi porta sulla testa!
+{0} 손을 잡고 구름을 건너는 중이야.	Io e {0} attraversiamo le nuvole mano nella mano.
+여기는 {0}… 그런데 바닥이 폭신폭신해.	Qui è {0}… ma il terreno è tutto soffice.
+{0} 저 멀리서 손을 흔들어.	{0} mi saluta da lontano.
+별을 이으니까 {0} 이름이 떠올랐어.	Ho unito le stelle ed è apparso il nome {0}.
+별을 이으니까 하트가 됐어. 네 거야.	Ho unito le stelle ed è nato un cuore. È per te.
+발밑이 없는데 하나도 안 무서워.	Sotto di me non c'è niente e non ho per niente paura.
+달을 톡 치니까 종소리가 나.	Ho toccato la luna e ha suonato come una campana.
+구름을 한 입 먹었어. 하늘 맛이야.	Ho morso una nuvola. Sa di cielo.
+내 꼬리가 혜성이 됐어!	La mia coda è diventata una cometa!
+사진 보여 주기	Mostra una foto
+사진 찍기	Scatta foto
+사진 고르기	Scegli foto
+사진은 {0}에게 한 번 보내고, 몽글에는 저장하지 않아요. 다른 사람이 나온 사진은 조심해 주세요.	La foto viene inviata una volta a {0} e non viene salvata in Mongle. Fai attenzione alle foto di altre persone.
+사진은 이 폰에서 색깔만 봐요. AI를 연결하면 무엇이 찍혔는지도 알아봐요.	Su questo telefono vedo solo i colori. Collega un'IA e il tuo cucciolo capirà cosa c'è nella foto.
+이것 봐!	Guarda qui!
+펫에게 보여 준 사진	Foto mostrata al cucciolo
+보호자가 보여 준 사진을 봤다	Ho visto una foto che mi hai mostrato
+카메라 앱을 열 수 없어요.	Impossibile aprire la fotocamera.
+깜깜하다! 여기 별 숨어 있지 {0}?	Che buio! Ci sono stelle nascoste, vero? {0}!
+하얗고 폭신해 보여. 구름이야?	Bianco e soffice. È una nuvola?
+우와, 딸기색이다! 먹어도 돼 {0}?	Wow, rosso fragola! Si mangia? {0}!
+노릇노릇해! 햇볕 냄새가 날 것 같아.	Tutto dorato! Profumerà di sole.
+초록초록하다! 저기서 데굴데굴 구르고 싶어 {0}.	Che verde! Voglio rotolarmi lì. {0}!
+파랗다! 하늘이야, 바다야?	Blu! È il cielo o il mare?
+{0} 꾹 눌러 보세요	Tieni premuto {0}
+누르고 있으면 메뉴가 열려요	Continua a premere e si apre un menu

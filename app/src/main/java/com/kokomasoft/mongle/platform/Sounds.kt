@@ -57,9 +57,9 @@ class Sounds(private val context: Context) {
     private fun buzz(sound: Sfx) {
         val ms = when (sound) {
             Sfx.POP, Sfx.CATCH, Sfx.BUBBLE -> 10L
-            Sfx.COIN, Sfx.GROW -> 28L
+            Sfx.COIN, Sfx.GROW, Sfx.LIFE, Sfx.SQUISH -> 28L
             Sfx.OUCH, Sfx.NOPE -> 45L
-            Sfx.MUNCH, Sfx.CHIRP, Sfx.SLEEP -> return
+            Sfx.MUNCH, Sfx.CHIRP, Sfx.SLEEP, Sfx.DREAM -> return
         }
         vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
     }

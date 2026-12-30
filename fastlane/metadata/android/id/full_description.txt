@@ -2,6 +2,8 @@ Kenalan dengan Mongle, peliharaan mungil yang melesak lembut saat kamu elus.
 
 Ia menetas dari telur dan tumbuh menjadi salah satu dari 16 wujud, tergantung caramu merawat. Yang sering dipeluk tumbuh berbeda dari yang suka bermain.
 
+• Gambar hidup: gambar apa saja lalu tekan lama. Tumbuh mata dan kaki, ia melompat dari kertas dan tinggal bersama kalian.
+• Mimpi: masuk ke mimpi peliharaanmu saat ia tidur.
 • Main keluar: peliharaanmu keluar berjalan di layar utama. Lempar, dan ia menempel di dinding atau memantul. Perosotan dan bola yang kamu gambar dengan kapur jadi nyata.
 • Ngobrol: ajak bicara, ia menjawab dan ingat apa yang kamu suka serta rencanamu.
 • Jalan-jalan: siapkan bekal, ia pulang membawa kartu pos dan oleh-oleh.
@@ -13,7 +15,7 @@ Ia menetas dari telur dan tumbuh menjadi salah satu dari 16 wujud, tergantung ca
 Lagi sibuk? Istirahat saja. Peliharaanmu tidak akan pergi atau mati, dan tidak ada iklan.
 
 Obrolan AI
-Obrolan dasar dan semua permainan bisa dinikmati tanpa menyambungkan apa pun. Kalau kamu menyambungkan akun ChatGPT Plus atau Pro milikmu, atau kunci API Claude, peliharaanmu memikirkan jawabannya sendiri. Obrolan dan kenangan lalu dikirim ke perusahaan itu dan pemakaiannya memotong jatah akunmu. Menyambungkan ChatGPT untuk usia 14 tahun ke atas. Jawaban AI bisa salah, dan jawaban aneh bisa dilaporkan di dalam aplikasi.
+Obrolan dasar dan semua permainan bisa dinikmati tanpa menyambungkan apa pun. Kalau kamu menyambungkan akun ChatGPT Plus atau Pro milikmu, atau kunci API Claude, peliharaanmu memikirkan jawabannya sendiri. Obrolan, kenangan, dan foto yang kamu tunjukkan lalu dikirim ke perusahaan itu dan pemakaiannya memotong jatah akunmu. Menyambungkan ChatGPT untuk usia 14 tahun ke atas. Jawaban AI bisa salah, dan jawaban aneh bisa dilaporkan di dalam aplikasi.
 
 Izin
 "Tampilkan di atas aplikasi lain" hanya dipakai untuk menggambar peliharaanmu di layar utama. Isi aplikasi lain tidak pernah dibaca. Fitur lainnya tetap jalan tanpa izin ini.

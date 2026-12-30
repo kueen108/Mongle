@@ -12,11 +12,11 @@ Android Studio로 열거나 `./gradlew installRelease`. 폰에서는 debug보다
 
 | 패키지 | 하는 일 |
 | --- | --- |
-| `core` | 게임 규칙. 자라기는 `Forms.kt`, 여행은 `Travel.kt`, 할 일과 질문은 `Daily.kt`, 대화 기억은 `Bond.kt`, 크레용 그림 알아보기는 `Doodles.kt`. `PetState`를 받아 새 `PetState`를 돌려주는 순수 함수라 단위 테스트가 쉽다. 수치 조정은 `PetEngine.kt`와 `Items.kt`에서 |
+| `core` | 게임 규칙. 자라기는 `Forms.kt`, 여행은 `Travel.kt`, 할 일과 질문은 `Daily.kt`, 대화 기억은 `Bond.kt`, 크레용 그림 알아보기는 `Doodles.kt`, 살아난 그림의 몸은 `Sketch.kt`, 꿈은 `Dream.kt`. `PetState`를 받아 새 `PetState`를 돌려주는 순수 함수라 단위 테스트가 쉽다. 수치 조정은 `PetEngine.kt`와 `Items.kt`에서 |
 | `art` | 그림. 캐릭터는 `PetArt.kt`, 자세와 표정 값은 `PetPose.kt` |
-| `ui` | 화면과 `GameModel`. 움직임은 `PetAnimator.kt`의 용수철 물리에서 나온다. 홈 화면에서의 움직임은 `Roam.kt`, 그림은 `RoamArt.kt` |
+| `ui` | 화면과 `GameModel`. 움직임은 `PetAnimator.kt`의 용수철 물리에서 나온다. 홈 화면에서의 움직임은 `Roam.kt`, 그림은 `RoamArt.kt`. 방의 깊이와 접힘은 `Depth.kt`, 그림 친구들은 `Playroom.kt`(방)와 `Pal.kt`(마실) |
 | `ai` | 오프라인 `LocalBrain`과, 연결한 AI로 생각하는 `Thinker`의 두 구현 `ChatGptBrain`, `ClaudeBrain`. 묻는 말과 답 해석은 `PetPrompt.kt` 한곳에 있다 |
-| `platform` | 저장, 키 보관, 효과음과 배경 음악 합성, 알림, 위젯(`PetWidget`), 홈 화면 마실(`RoamService`), 공유(`SharePicture`), `MainActivity` |
+| `platform` | 저장, 키 보관, 효과음과 배경 음악 합성, 알림, 위젯(`PetWidget`), 홈 화면 마실(`RoamService`), 공유(`SharePicture`), 센서(`Motion`), 사진 읽기(`Snap`), `MainActivity` |
 
 `core`, `art`, `ui`, `ai`는 Android API를 직접 쓰지 않는다.
 
@@ -43,6 +43,15 @@ Android Studio로 열거나 `./gradlew installRelease`. 폰에서는 debug보다
 - 최근 대화는 그대로 보낸다. 쌓이면 오래된 부분을 AI가 "우리 이야기"로 접고(`Bond.toFold`), 접은 뒤에도 원문 600줄까지는 남겨 두었다가 비슷한 말이 나오면 다시 꺼낸다(`Bond.remindedOf`).
 - 답마다 속마음(`thought`), 약속(`plan`), 틀려진 기억(`forget`), 행동(`deed`)을 함께 받는다. 약속한 날이 지나면 펫이 먼저 어땠는지 묻는다.
 - "펫이 먼저 말을 걸 때도 AI 쓰기"를 켠 사용자만, 앱을 열면(20분에 한 번까지) 먼저 건넬 말과 혼잣말을 한 번에 받아 두고 하나씩 꺼내 쓴다. 홈 화면에서 할 말에는 보호자 이야기를 넣지 않게 한다.
+
+### 사진과 그림
+
+- 사진은 사용자가 보여 줄 때만, 긴 변을 줄인 JPEG 한 장으로 그 말에만 실어 보낸다. 대화 기록에는 "사진을 보여 줬다"는 글만 남는다. 연결이 없으면 `Tint`로 빛깔만 보고 답한다.
+- 그린 친구의 이름과 꿈 이야기에 AI를 쓰는 일은 `Settings.auto`가 켜져 있을 때만 한다. 꺼져 있으면 `LocalBrain`과 `Dreams`가 짓는다.
+
+## 방의 깊이와 접힘
+
+`Motion`이 중력 센서와 힌지 센서를 읽어 `Depth`에 넘긴다. 일반 앱이 받는 힌지 각도는 기기에 따라 0·90·180처럼 띄엄띄엄 오므로 그 값을 목표로 용수철이 따라간다. 접히지 않는 폰에서는 두 손가락으로 오므리면 똑같이 낀다.
 
 ## 홈 화면 마실
 

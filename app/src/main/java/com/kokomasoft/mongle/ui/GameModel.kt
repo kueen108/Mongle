@@ -3,20 +3,33 @@ package com.kokomasoft.mongle.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import com.kokomasoft.mongle.ai.BrainException
 import com.kokomasoft.mongle.ai.ChatGptAuth
 import com.kokomasoft.mongle.ai.ChatGptBrain
+import com.kokomasoft.mongle.ai.Christening
 import com.kokomasoft.mongle.ai.ClaudeBrain
 import com.kokomasoft.mongle.ai.GptModel
 import com.kokomasoft.mongle.ai.LocalBrain
 import com.kokomasoft.mongle.ai.PetReply
 import com.kokomasoft.mongle.ai.Thinker
+import com.kokomasoft.mongle.art.drawInk
+import com.kokomasoft.mongle.art.picture
 import com.kokomasoft.mongle.core.Accessory
 import com.kokomasoft.mongle.core.Act
 import com.kokomasoft.mongle.core.DiaryPage
 import com.kokomasoft.mongle.core.Bond
 import com.kokomasoft.mongle.core.ChatLine
 import com.kokomasoft.mongle.core.Deed
+import com.kokomasoft.mongle.core.Buddy
+import com.kokomasoft.mongle.core.Dream
+import com.kokomasoft.mongle.core.Dreams
+import com.kokomasoft.mongle.core.Ink
+import com.kokomasoft.mongle.core.Nature
+import com.kokomasoft.mongle.core.Sketchbook
+import com.kokomasoft.mongle.core.Tint
 import com.kokomasoft.mongle.core.Food
 import com.kokomasoft.mongle.core.Game
 import com.kokomasoft.mongle.core.Korean
@@ -46,12 +59,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.ZoneId
 
 enum class Panel { FOOD, PLAY, CHAT, CLOSET, DIARY, ALBUM, QUEST, TRAVEL, SETTINGS, ROAM }
 
-enum class Sfx { POP, MUNCH, COIN, BUBBLE, CHIRP, SLEEP, GROW, NOPE, CATCH, OUCH }
+enum class Sfx { POP, MUNCH, COIN, BUBBLE, CHIRP, SLEEP, GROW, NOPE, CATCH, OUCH, LIFE, SQUISH, DREAM }
+
+/** 보호자가 보여 준 사진. 화면에 잠깐 띄우고 AI에게 한 번 보낼 뿐 어디에도 저장하지 않는다. */
+class Photo(val image: ImageBitmap, val jpeg: ByteArray)
 
 /** 저장, 비밀 키, 소리처럼 기기에 닿는 일은 이 인터페이스 너머에 둔다. */
 interface Device {
@@ -99,6 +116,12 @@ interface Device {
     /** 앱에서 따로 고른 언어. 폰 설정을 따르면 null. */
     val picked: Lang? get() = null
     fun pick(lang: Lang?) {}
+    /** 폰의 기울기와 접힌 각도를 알려 준다. 기울기는 화면 기준 m/s², 각도는 접히는 폰에서만 온다. */
+    fun motion(on: Boolean, gravity: (Float, Float) -> Unit, fold: (Float) -> Unit) {}
+    /** 사진을 찍거나 고르게 한다. 그만두거나 읽지 못하면 null. */
+    fun photo(camera: Boolean, done: (Photo?) -> Unit) = done(null)
+    /** AI에게 보낼 JPEG. */
+    fun jpeg(image: ImageBitmap): ByteArray? = null
     fun now(): Long = System.currentTimeMillis()
 }
 
@@ -151,6 +174,18 @@ class GameModel(
     var welcome by mutableStateOf(false); private set
 
     val anim = PetAnimator()
+    /** 그림에서 살아난 친구들이 노는 방과, 기울기에 따라 밀리는 방의 겹. */
+    val playroom = Playroom()
+    val depth = Depth()
+    var sketching by mutableStateOf(false); private set
+    /** 그리는 중인 그림. 화면이 다시 만들어져도 남는다. */
+    val draft = androidx.compose.runtime.mutableStateListOf<com.kokomasoft.mongle.core.Ink>()
+    /** 막 살아난 친구에게 지어 줄 이름. 떠올리는 중이면 null. */
+    var christening by mutableStateOf<Christening?>(null); private set
+    /** 들어와 있는 꿈. */
+    var dreaming by mutableStateOf<Dream?>(null); private set
+    /** 펫에게 보여 주고 있는 사진. */
+    var photo by mutableStateOf<Photo?>(null); private set
     private val local = LocalBrain()
     private val gpt = ChatGptAuth({ device.chatGptLink }, { device.chatGptLink = it })
     private var linkJob: Job? = null
@@ -215,6 +250,7 @@ class GameModel(
         val before = pet
         catchUp()
         startTicking()
+        device.motion(true, depth::gravity, depth::fold)
         val now = pet
         if (before != null && now != null) {
             val away = (now.lastTick - before.lastTick) / 3_600_000f
@@ -267,7 +303,7 @@ class GameModel(
         }
     }
 
-    private fun free() = !thinking && !outside && panel != Panel.CHAT && pet?.sleeping == false && pet?.trip == null && postcard == null && playing == null && foam == null && anim.eating == null
+    private fun free() = !thinking && !outside && panel != Panel.CHAT && !sketching && pet?.sleeping == false && pet?.trip == null && postcard == null && playing == null && foam == null && anim.eating == null
 
     /** 먼저 건 말도 대화로 남겨야 보호자의 대꾸를 알아듣는다. */
     private fun speakFirst(r: PetReply, ai: Boolean = false) {
@@ -341,6 +377,8 @@ class GameModel(
     fun pause() {
         ticker?.cancel()
         device.music(false)
+        device.motion(false, depth::gravity, depth::fold)
+        depth.rest()
         awaiting = false
         // 밖에 있는 동안에는 밖의 상태가 진짜다. 앱이 든 옛 상태로 덮어쓰지 않는다.
         if (!outside) pet?.let(device::save)
@@ -382,6 +420,7 @@ class GameModel(
             sfx(Sfx.GROW)
             anim.celebrate()
         }
+        playroom.settle(p.buddies)
         if (before != p) device.save(p)
     }
 
@@ -454,6 +493,7 @@ class GameModel(
             if (pet?.sleeping == true) return refuse(Refusal.ASLEEP)
         }
         panel = p
+        photo = null
         // 방금 펫이 먼저 말을 걸었으면 그 이야기부터 한다.
         val waiting = pet?.chat?.lastOrNull()?.let { it.fromPet && device.now() - it.at < 10 * 60_000L } == true
         if (p == Panel.CHAT && !waiting) pet?.let { PetEngine.ask(it, device.now()) }?.let {
@@ -465,12 +505,15 @@ class GameModel(
     /** 뒤로 가기. 처리했으면 true. */
     fun back(): Boolean = when {
         welcome -> { closeWelcome(); true }
+        // 살아나는 중에 나가면 그 친구가 사라진다. 이름을 지을 때까지 기다린다.
+        sketching -> { if (!bringing) closeSketch(); true }
+        dreaming != null -> { closeDream(); true }
         postcard != null -> { closePostcard(); true }
         hatching -> { hatching = false; true }
         grewTo != null -> { grewTo = null; true }
         playing != null -> { playing = null; true }
         foam != null -> { foam = null; anim.bathing = false; true }
-        panel != null -> { panel = null; true }
+        panel != null -> { panel = null; photo = null; true }
         else -> false
     }
 
@@ -508,6 +551,139 @@ class GameModel(
         }
     }
 
+    // ---- 스케치북 ----
+
+    private var bringing = false
+    private var naming: Job? = null
+
+    fun openSketch() {
+        if (Sketchbook.full(pet ?: return)) tell(tr("스케치북이 꽉 찼어요. 한 친구를 지우면 새로 그릴 수 있어요."))
+        sfx(Sfx.POP)
+        panel = null
+        bringing = false
+        sketching = true
+    }
+
+    fun closeSketch() { sketching = false; draft.clear(); bringing = false; naming?.cancel(); christening = null }
+
+    /** 그림을 이름 짓는 데 AI에게 보여 주는지. 펫이 먼저 AI를 써도 된다고 했을 때만이다. */
+    val showsDrawing get() = mind != null && pet?.settings?.auto == true
+
+    /** 막 살아난 그림에 어울리는 이름을 떠올린다. 연결한 AI는 그림을 직접 본다. */
+    fun christen(ink: List<Ink>, nature: Nature) {
+        val p = pet ?: return
+        bringing = true
+        christening = null
+        naming?.cancel()
+        naming = scope.launch {
+            val brain = thinker(p)?.takeIf { showsDrawing }
+            val jpeg = brain?.let { device.jpeg(picture(512, 550) { drawRect(Color.White); drawInk(ink, 0.512f) }) }
+            christening = try {
+                if (brain == null || jpeg == null) local.christen(p, nature) else withTimeoutOrNull(12_000) { consult(brain) { it.christen(p, jpeg) } } ?: local.christen(p, nature)
+            } catch (e: BrainException) {
+                local.christen(p, nature)
+            }
+        }
+    }
+
+    /** 살아난 친구를 집에 데려온다. */
+    fun adopt(name: String, ink: List<Ink>, nature: Nature) {
+        val p = pet ?: return
+        val what = christening?.what
+        closeSketch()
+        if (Sketchbook.full(p)) return
+        val b = Buddy(name, ink, nature, device.now(), what = what)
+        update(PetEngine.run { Sketchbook.add(p, b).log(tr("보호자의 그림에서 {0} 태어났다", Korean.i(name))) })
+        scope.launch {
+            delay(1_100)
+            anim.bump(1.5f)
+            if (pet?.sleeping != false || pet?.trip != null) return@launch
+            speak(PetReply(listOf(tr("{0}? 우리 이제 친구야!", name), tr("종이에서 나왔어! 나도 종이에서 왔나?"), tr("{0}! 내 머리 위에 앉아 볼래?", name)).random(), Mood.EXCITED, Act.HOP))
+        }
+    }
+
+    fun call(b: Buddy, out: Boolean) { pet?.let { p -> sfx(Sfx.POP); update(Sketchbook.call(p, b, out)) } }
+
+    fun erase(b: Buddy) { pet?.let { p -> sfx(Sfx.POP); update(p.copy(buddies = p.buddies.filter { it.bornAt != b.bornAt })) } }
+
+    fun touchBuddy() = sfx(Sfx.POP)
+
+    // ---- 접히고 기울어지는 방 ----
+
+    private var squeezedAt = 0L
+
+    /** 접거나 오므려서 펫이 끼였다가 풀려난다. */
+    fun squeezed(on: Boolean) {
+        val p = pet ?: return
+        if (p.sleeping || p.trip != null || outside || foam != null || sketching || dreaming != null) return
+        if (on) {
+            squeezedAt = device.now()
+            sfx(Sfx.SQUISH)
+            if (!thinking) speak(PetReply(listOf(tr("낑겨어어…!"), tr("으브브브! 볼이 접혔어!"), tr("좁아! 근데 좀 아늑해!")).random(), Mood.EXCITED), voice = false)
+        } else {
+            anim.bump(-4f)
+            anim.burst(Spark.STAR, 6, 0f, -80f)
+            sfx(Sfx.POP)
+            playroom.cheer()
+            if (!thinking) speak(PetReply(if (device.now() - squeezedAt > 4_000) tr("휴우, 책갈피가 되는 줄 알았어.") else listOf(tr("푸하! 살았다!"), tr("한 번 더 해 줘!")).random(), Mood.HAPPY), voice = false)
+        }
+    }
+
+    // ---- 꿈 ----
+
+    /** 잠들면 그날의 꿈을 짓는다. 먼저 말 거는 데 AI를 써도 된다고 했으면 그 펫다운 말로 다시 쓴다. */
+    private fun dream() {
+        val p = pet ?: return
+        if (Dreams.tonight(p) != null) return
+        val draft = Dreams.of(p)
+        update(Dreams.keep(p, draft))
+        val brain = thinker(p)?.takeIf { p.settings.auto } ?: return
+        scope.launch {
+            val told = try { consult(brain) { it.dream(p, draft, device.now()) } } catch (e: BrainException) { return@launch }
+            // 벌써 꿈속에 들어갔으면 이야기를 도중에 바꾸지 않는다.
+            pet?.takeIf { it.name == p.name && it.sleeping && dreaming == null && Dreams.tonight(it) == draft }?.let { update(Dreams.keep(it, told)) }
+        }
+    }
+
+    fun openDream() {
+        val p = pet ?: return
+        if (!p.sleeping) return
+        val d = Dreams.tonight(p) ?: Dreams.of(p).also { update(Dreams.keep(p, it)) }
+        sfx(Sfx.DREAM)
+        bubble = null
+        panel = null
+        dreaming = d
+    }
+
+    /** 조각을 모두 모았다. */
+    fun dreamt() {
+        val p = pet ?: return
+        val d = dreaming ?: return
+        val n = Dreams.finish(p, d)
+        if (n === p) return
+        update(n)
+        sfx(Sfx.COIN)
+        tell(tr("꿈 조각이 코인 {0}개로 바뀌었어요.", Dreams.GIFT))
+    }
+
+    fun closeDream() { dreaming = null }
+
+    // ---- 사진 ----
+
+    /** 사진을 찍거나 골라 펫에게 보여 준다. [text]는 함께 건네는 말. */
+    fun show(camera: Boolean, text: String = "") {
+        if (thinking) return
+        device.photo(camera) { p ->
+            when {
+                p == null -> Unit
+                thinking || pet?.sleeping != false || pet?.trip != null || outside -> Unit
+                else -> { panel = Panel.CHAT; sfx(Sfx.POP); send(text.ifBlank { tr("이것 봐!") }, p) }
+            }
+        }
+    }
+
+    fun hidePhoto() { photo = null }
+
     private var lastBubble = 0L
 
     fun scrub(distance: Float) {
@@ -531,7 +707,8 @@ class GameModel(
         if (p.sleeping) {
             val groggy = p.energy < 60f
             update(PetEngine.wake(p))
-            speak(if (groggy) PetReply(tr("으응… 더 자고 싶은데…"), Mood.SULKY) else PetReply(tr("잘 잤다! 좋은 꿈 꿨어!"), Mood.HAPPY, Act.HOP))
+            val together = Dreams.tonight(p)?.whole == true
+            speak(if (groggy) PetReply(tr("으응… 더 자고 싶은데…"), Mood.SULKY) else if (together) PetReply(tr("나 네가 나오는 꿈 꿨어! 진짜야!"), Mood.EXCITED, Act.HOP) else PetReply(tr("잘 잤다! 좋은 꿈 꿨어!"), Mood.HAPPY, Act.HOP))
             return
         }
         when (val r = PetEngine.sleep(p)) {
@@ -541,6 +718,7 @@ class GameModel(
                 sfx(Sfx.SLEEP)
                 speak(PetReply(tr("잘 자… 내 꿈 꿔…"), Mood.SLEEPY), voice = false)
                 writeDiary()
+                dream()
             }
         }
     }
@@ -728,14 +906,15 @@ class GameModel(
         // 정해진 말로 때운 답과 그 앞의 내 말을 걷어 내고 다시 묻는다.
         val at = p.chat.indexOfLast { !it.fromPet && it.text == said }
         if (at >= 0) update(p.copy(chat = p.chat.take(at)))
-        send(said)
+        send(said, photo)
     }
 
-    fun send(text: String) {
+    fun send(text: String, shown: Photo? = null) {
         val said = text.trim().take(300)
         val before = pet ?: return
         if (said.isEmpty() || thinking) return
         update(before.say(false, said, device.now()))
+        photo = shown
         thinking = true
         missed = null
         stirJob?.takeIf { stirring }?.cancel()
@@ -747,12 +926,12 @@ class GameModel(
         scope.launch {
             // 답이 다 오기 전에 완성된 말풍선부터 하나씩 띄운다.
             val early = Channel<PetReply>(Channel.UNLIMITED)
-            var shown = 0
+            var seen = 0
             val show = launch {
                 for (r in early) {
-                    if (shown++ > 0) delay(260)
+                    if (seen++ > 0) delay(260)
                     anim.feel(r.mood, 6f)
-                    if (shown == 1) anim.act(r.act)
+                    if (seen == 1) anim.act(r.act)
                     sfx(Sfx.CHIRP)
                     hold(r.say, r.mood, last = false)
                 }
@@ -762,19 +941,24 @@ class GameModel(
                 val brain = thinker(before)
                 var ai = brain != null
                 val reply = try {
-                    if (brain == null) local.reply(before, said, device.now()) else consult(brain) { it.reply(before, said, device.now()) { r -> early.trySend(r) } }
+                    when {
+                        brain == null -> plain(before, said, shown)
+                        shown != null -> consult(brain) { it.see(before, said, shown.jpeg, device.now()) { r -> early.trySend(r) } }
+                        else -> consult(brain) { it.reply(before, said, device.now()) { r -> early.trySend(r) } }
+                    }
                 } catch (e: BrainException) {
                     ai = false
                     missed = said
-                    local.reply(before, said, device.now())
+                    plain(before, said, shown)
                 }
                 early.close()
                 var p = pet ?: return@launch
                 val t = device.now()
                 p = PetEngine.chatted(p)
+                if (shown != null) p = PetEngine.run { p.log(tr("보호자가 보여 준 사진을 봤다")) }
                 for (line in reply.says) p = p.say(true, line, t, ai)
                 val asked = before.question
-                if (asked != null && !said.endsWith("?") && !LocalBrain.inCrisis(said)) {
+                if (asked != null && shown == null && !said.endsWith("?") && !LocalBrain.inCrisis(said)) {
                     p = PetEngine.answered(p)
                     if (reply.remember == null && said != SKIP_QUESTION) p = PetEngine.remember(p, tr("물어본 것: {0} / 보호자의 답: {1}", asked.take(30), said.take(30)))
                 }
@@ -785,22 +969,33 @@ class GameModel(
                 p = p.copy(thought = reply.thought ?: if (ai) "" else p.thought, aside = "")
                 update(p)
                 thinking = false
-                if (shown == 0 || !ai) { show.cancel(); speak(reply) } else {
+                if (seen == 0 || !ai) { show.cancel(); speak(reply) } else {
                     show.join()
                     // 읽는 사이에 새 말을 걸었으면 그쪽에 자리를 내준다.
                     if (turn != turns) return@launch
                     // 먼저 띄운 말 뒤에 덧붙은 말이 있으면 마저 한다.
-                    val rest = reply.says.drop(shown)
+                    val rest = reply.says.drop(seen)
                     if (rest.isNotEmpty()) speak(reply.copy(say = rest.first(), more = rest.drop(1), act = Act.NONE))
                     else bubbleJob = scope.launch { delay(1_800L + reply.says.last().length * 40L); bubble = null }
                 }
-                if (reply.deed != Deed.NONE) act(reply, if (shown == 0 || !ai) 1_400L + reply.says.last().length * 60L else 200L)
+                if (reply.deed != Deed.NONE) act(reply, if (seen == 0 || !ai) 1_400L + reply.says.last().length * 60L else 200L)
                 fold()
             } finally {
                 early.close()
                 thinking = false
             }
         }
+    }
+
+    /** 정해진 말로 하는 답. 사진은 빛깔만 보고 말한다. */
+    private suspend fun plain(p: PetState, said: String, shown: Photo?) =
+        if (shown == null || LocalBrain.inCrisis(said)) local.reply(p, said, device.now()) else local.see(p, tint(shown.image))
+
+    private fun tint(image: ImageBitmap): Tint {
+        val m = image.toPixelMap()
+        var r = 0f; var g = 0f; var b = 0f
+        for (i in 0 until 400) { val c = m[(m.width - 1) * (i % 20) / 19, (m.height - 1) * (i / 20) / 19]; r += c.red; g += c.green; b += c.blue }
+        return Tint.of(r / 400, g / 400, b / 400)
     }
 
     /** 말한 대로 몸을 움직인다. 말을 읽을 시간을 준 뒤, 그사이 보호자가 다른 일을 시작했으면 하지 않는다. */

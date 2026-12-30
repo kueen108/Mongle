@@ -772,3 +772,89 @@ ChatGPT 로그인을 기다리고 있어요	Warten auf die ChatGPT-Anmeldung
 @tomorrow	(?:morgen habe? ich|ich habe? morgen) (?:einen? |mein(?:e|en)? |den |die |das )?(.{2,28}?)(?:[.!]|$)
 @trip	reise|urlaub
 @whoami	wie hei(?:ß|ss)e ich|wer bin ich|mein name
+통통 튀는 아이	Ein hüpfendes Kerlchen
+데굴데굴 구르는 아이	Ein rollendes Kerlchen
+흐느적 춤추는 아이	Ein wiegendes Tänzchen
+꿈틀꿈틀 느긋한 아이	Ein gemütlicher Wackelwurm
+후다닥 달리는 아이	Ein flinkes Kerlchen
+통통이	Hopsi
+폴짝이	Hüpfi
+데굴이	Kulli
+동글이	Punkti
+살랑이	Lüftchen
+하늘이	Wölkchen
+꼬물이	Wusel
+말랑이	Knautschi
+쌩쌩이	Flitzi
+번쩍이	Blitzi
+그리기	Malen
+그리기. 그린 그림이 살아나요	Malen. Dein Bild wird lebendig
+마법 스케치북	Magischer Skizzenblock
+그림 그리는 종이	Malpapier
+아무거나 그려 보세요.\n숨을 불어넣으면 살아나요!	Mal, was du willst.\nPuste es an und es wird lebendig!
+그림은 이름을 지을 때 연결한 AI에게도 보여 줘요.	Für die Namenssuche sieht auch deine verbundene KI das Bild.
+가는 크레용	Dünner Stift
+보통 크레용	Mittlerer Stift
+굵은 크레용	Dicker Stift
+크레용 {0}번	Wachsmalstift {0}
+한 획 지우기	Strich zurück
+꾹 눌러 숨 불어넣기	Halten und Leben einhauchen
+후우우…	Pfuuuh…
+살아났어요!	Es lebt!
+{0} 그림을 보며 이름을 생각하고 있어요…	{0} schaut das Bild an und sucht einen Namen…
+{0}의 생각: {1}!	{0} meint: {1}!
+집에 데려가기	Mit nach Hause nehmen
+스케치북 친구들	Freunde im Skizzenblock
+방으로 부르기	Ins Zimmer rufen
+쉬게 하기	Ausruhen lassen
+지우기	Löschen
+스케치북이 꽉 찼어요. 한 친구를 지우면 새로 그릴 수 있어요.	Der Skizzenblock ist voll. Lösche einen Freund, um neu zu malen.
+보호자의 그림에서 {0} 태어났다	{0} ist aus einem Bild geboren
+{0}? 우리 이제 친구야!	{0}? Wir sind jetzt Freunde!
+종이에서 나왔어! 나도 종이에서 왔나?	Es kam aus dem Papier! Komme ich auch aus Papier?
+{0}! 내 머리 위에 앉아 볼래?	{0}! Willst du auf meinem Kopf sitzen?
+{0}! 같이 놀자!	{0}! Komm spielen!
+낑겨어어…!	Ich steck feeest…!
+으브브브! 볼이 접혔어!	Bwbwbw! Meine Backen sind gefaltet!
+좁아! 근데 좀 아늑해!	Eng hier! Aber irgendwie gemütlich!
+푸하! 살았다!	Puh! Gerettet!
+한 번 더 해 줘!	Noch mal!
+휴우, 책갈피가 되는 줄 알았어.	Puh, fast wär ich ein Lesezeichen geworden.
+꿈속 들여다보기	In den Traum schauen
+{0}의 꿈	{0}s Traum
+손가락으로 이끌어 꿈 조각을 잡아 보세요	Führe mit dem Finger und fang die Traumstücke
+살며시 나가기	Leise hinausgehen
+좋은 꿈이었어요	Ein schöner Traum
+깨어나면 {0}도 이 꿈을 기억할 거예요.	{0} wird sich nach dem Aufwachen daran erinnern.
+꿈 조각이 코인 {0}개로 바뀌었어요.	Die Traumstücke wurden zu {0} Münzen.
+꿈속에서 너를 만났다	Ich habe dich im Traum getroffen
+나 네가 나오는 꿈 꿨어! 진짜야!	Ich hab von dir geträumt! Echt!
+{0} 산처럼 커졌어. 꼭대기부터 냠.	So viel wie ein Berg: {0}! Ich fang oben an. Happs.
+하늘에서 {0} 비가 내려. 입만 벌리면 돼.	Es regnet {0}. Ich mach einfach den Mund auf.
+{0} 집채만큼 커졌어. 머리 위에 태워 준대!	{0} ist groß wie ein Haus und lässt mich oben mitreiten!
+{0} 손을 잡고 구름을 건너는 중이야.	{0} und ich gehen Hand in Hand über die Wolken.
+여기는 {0}… 그런데 바닥이 폭신폭신해.	Das ist doch {0}… aber der Boden ist ganz flauschig.
+{0} 저 멀리서 손을 흔들어.	{0} winkt mir von ganz weit weg.
+별을 이으니까 {0} 이름이 떠올랐어.	Ich hab die Sterne verbunden, und da stand {0}.
+별을 이으니까 하트가 됐어. 네 거야.	Ich hab die Sterne zu einem Herz verbunden. Es gehört dir.
+발밑이 없는데 하나도 안 무서워.	Unter mir ist nichts, und ich hab gar keine Angst.
+달을 톡 치니까 종소리가 나.	Ich hab den Mond angestupst, und er hat geklingelt.
+구름을 한 입 먹었어. 하늘 맛이야.	Ich hab in eine Wolke gebissen. Schmeckt nach Himmel.
+내 꼬리가 혜성이 됐어!	Mein Schwanz ist jetzt ein Komet!
+사진 보여 주기	Foto zeigen
+사진 찍기	Foto machen
+사진 고르기	Foto wählen
+사진은 {0}에게 한 번 보내고, 몽글에는 저장하지 않아요. 다른 사람이 나온 사진은 조심해 주세요.	Das Foto geht einmal an {0} und wird in Mongle nicht gespeichert. Sei vorsichtig mit Fotos anderer Menschen.
+사진은 이 폰에서 색깔만 봐요. AI를 연결하면 무엇이 찍혔는지도 알아봐요.	Auf diesem Handy sehe ich nur die Farben. Mit einer KI erkennt dein Tierchen auch, was drauf ist.
+이것 봐!	Schau mal!
+펫에게 보여 준 사진	Foto für dein Tierchen
+보호자가 보여 준 사진을 봤다	Ich habe ein Foto von dir angeschaut
+카메라 앱을 열 수 없어요.	Keine Kamera-App gefunden.
+깜깜하다! 여기 별 숨어 있지 {0}?	So dunkel! Hier verstecken sich Sterne, oder? {0}!
+하얗고 폭신해 보여. 구름이야?	Weiß und flauschig. Eine Wolke?
+우와, 딸기색이다! 먹어도 돼 {0}?	Wow, erdbeerrot! Darf ich das essen? {0}!
+노릇노릇해! 햇볕 냄새가 날 것 같아.	So goldig! Das riecht bestimmt nach Sonne.
+초록초록하다! 저기서 데굴데굴 구르고 싶어 {0}.	So grün! Da will ich rumkugeln. {0}!
+파랗다! 하늘이야, 바다야?	Blau! Ist das der Himmel oder das Meer?
+{0} 꾹 눌러 보세요	Halte {0} gedrückt
+누르고 있으면 메뉴가 열려요	Wenn du weiter drückst, öffnet sich ein Menü

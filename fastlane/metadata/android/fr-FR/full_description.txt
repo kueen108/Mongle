@@ -2,6 +2,8 @@ Voici Mongle, un petit animal tout moelleux qui s'enfonce doucement sous ton doi
 
 Il sort d'un œuf et grandit pour prendre l'une de 16 formes, selon la façon dont tu t'en occupes. Celui qu'on câline souvent ne devient pas le même que celui qui adore jouer.
 
+• Dessins vivants : dessine ce que tu veux, appuie longuement, il lui pousse des yeux et des pattes, il saute du papier et s'installe.
+• Rêves : entre dans le rêve de ton animal endormi.
 • Balade : il sort se promener sur ton écran d'accueil. Lance-le, il se colle au mur ou rebondit. Le toboggan ou le ballon que tu dessines au crayon devient réel.
 • Discussion : parle-lui, il répond et se souvient de ce que tu aimes et de tes projets.
 • Voyages : prépare-lui un repas, il revient avec des cartes postales et des souvenirs.
@@ -13,7 +15,7 @@ Il sort d'un œuf et grandit pour prendre l'une de 16 formes, selon la façon do
 Une journée chargée ? Fais une pause. Ton animal ne part pas et ne meurt jamais, et il n'y a pas de publicité.
 
 Discussion avec l'IA
-La discussion de base et tous les jeux marchent sans rien connecter. Si tu connectes ton propre compte ChatGPT Plus ou Pro, ou une clé API Claude, ton animal réfléchit lui-même à ses réponses. Les discussions et souvenirs sont alors envoyés à cette entreprise et l'utilisation est décomptée de ton compte. La connexion à ChatGPT est réservée aux 14 ans et plus. L'IA peut se tromper, et tu peux signaler une réponse étrange dans l'app.
+La discussion de base et tous les jeux marchent sans rien connecter. Si tu connectes ton propre compte ChatGPT Plus ou Pro, ou une clé API Claude, ton animal réfléchit lui-même à ses réponses. Les discussions, souvenirs et photos montrées sont alors envoyés à cette entreprise et l'utilisation est décomptée de ton compte. La connexion à ChatGPT est réservée aux 14 ans et plus. L'IA peut se tromper, et tu peux signaler une réponse étrange dans l'app.
 
 Autorisation
 « Superposition aux autres applis » sert uniquement à dessiner ton animal sur l'écran d'accueil. Le contenu des autres applis n'est jamais lu. Tout le reste fonctionne sans elle.

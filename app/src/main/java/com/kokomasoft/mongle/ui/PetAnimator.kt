@@ -50,6 +50,9 @@ class PetAnimator(private val random: Random = Random.Default) {
     var petting = false
     /** 홈 화면에 나가 있을 때. 어디로 갈지는 밖에서 정하므로 스스로 돌아다니지 않는다. */
     var roaming = false
+    /** 양옆에서 눌린 정도. 1이면 꽉 끼어 위로 길쭉해진다. */
+    var pinch = 0f
+    private var pinned = 0f
 
     private var squash = 0f
     private var squashV = 0f
@@ -204,7 +207,7 @@ class PetAnimator(private val random: Random = Random.Default) {
             nextGaze = 0.9f + random.nextFloat() * 2.6f
         }
         nextIdle -= dt
-        if (roaming) return
+        if (roaming || pinch > 0.3f) return
         if (nextIdle > 0f || eating != null || bathing || petting || talking || clip != Clip.NONE) return
         nextIdle = 3.2f + random.nextFloat() * 4.5f
         when (feel) {
@@ -248,6 +251,15 @@ class PetAnimator(private val random: Random = Random.Default) {
         if (petAmount > 0.35f) {
             p = p.copy(eyes = Eyes.HAPPY, mouth = Mouth.OMEGA, blush = 1f, squash = p.squash + 0.05f * petAmount, tilt = 4f * sin(time * 5f) * petAmount, armL = 0f, armR = 0f)
         }
+        if (pinch > 0.02f) {
+            val k = pinch.coerceIn(0f, 1.25f)
+            pinned += dt
+            // 처음엔 버둥거리다가, 오래 끼어 있으면 포근해한다.
+            val calm = pinned > 4f
+            p = p.copy(squash = p.squash - 0.40f * k, lift = p.lift * (1f - 0.7f * k), tilt = if (calm) 1.5f * sin(time * 1.6f) else 3.5f * sin(time * 15f) * k, earSwing = p.earSwing - 0.8f * k)
+            if (k > 0.35f) p = p.copy(eyes = if (calm) Eyes.HAPPY else Eyes.SQUEEZE, mouth = if (calm) Mouth.OMEGA else Mouth.PUFF, armL = if (calm) 0f else 0.55f + 0.35f * sin(time * 17f), armR = if (calm) 0f else 0.55f - 0.35f * sin(time * 17f), blush = 1f, lookX = 0f)
+            if (k > 0.4f) x += (0f - x) * min(1f, 8f * dt)
+        } else pinned = 0f
         if (bathing) p = p.copy(eyes = if (petting) Eyes.SQUEEZE else Eyes.HAPPY, mouth = Mouth.OPEN, mouthOpen = 0.45f)
 
         eating?.let {

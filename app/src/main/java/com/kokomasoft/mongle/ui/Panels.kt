@@ -497,6 +497,7 @@ fun ChatBar(m: GameModel, pet: PetState, bottomPadding: Dp) {
     var text by remember { mutableStateOf("") }
     var history by remember { mutableStateOf(false) }
     var flagged by remember { mutableStateOf<ChatLine?>(null) }
+    var showing by remember { mutableStateOf(false) }
     val send = { if (text.isNotBlank() && !m.thinking) { m.send(text); text = "" } }
     Column(Modifier.fillMaxWidth().background(Tone.Paper, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = bottomPadding + 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -550,7 +551,17 @@ fun ChatBar(m: GameModel, pet: PetState, bottomPadding: Dp) {
             Chips(if (pet.question != null) listOf(SKIP_QUESTION, tr("너는 어때?")) else listOf(tr("오늘 뭐 했어?"), tr("나 좀 힘들어"), tr("재밌는 얘기 해 줘"), tr("사랑해!"))) { m.send(it) }
         }
         Spacer(Modifier.height(4.dp))
+        if (showing) Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).background(Tone.Cream, RoundedCornerShape(18.dp)).padding(12.dp)) {
+            CuteText(if (m.mind != null) tr("사진은 {0}에게 한 번 보내고, 몽글에는 저장하지 않아요. 다른 사람이 나온 사진은 조심해 주세요.", if (m.mind == Mind.CLAUDE) "Claude" else "ChatGPT") else tr("사진은 이 폰에서 색깔만 봐요. AI를 연결하면 무엇이 찍혔는지도 알아봐요."), 13, Tone.Soft)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((camera, label) in listOf(true to tr("사진 찍기"), false to tr("사진 고르기"))) JellyButton({ showing = false; m.show(camera, text); text = "" }, label, Modifier.weight(1f), padding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { GlyphIcon(if (camera) Glyph.CAMERA else Glyph.PICTURE, 26.dp); Spacer(Modifier.width(6.dp)); CuteText(label, 15, maxLines = 1) }
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            JellyButton({ showing = !showing }, tr("사진 보여 주기"), Modifier.size(52.dp), radius = 26.dp, enabled = !m.thinking, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.CAMERA, 30.dp) }
+            Spacer(Modifier.width(8.dp))
             Field(text, { text = it.take(300) }, tr("말을 걸어 보세요"), Modifier.weight(1f), action = ImeAction.Send, onDone = { send() })
             Spacer(Modifier.width(8.dp))
             JellyButton({ send() }, tr("보내기"), Modifier.size(52.dp), Tone.Pink, Tone.PinkDeep, 26.dp, enabled = text.isNotBlank() && !m.thinking, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.SEND, 26.dp) }

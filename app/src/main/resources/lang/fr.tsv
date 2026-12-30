@@ -772,3 +772,89 @@ ChatGPT 로그인을 기다리고 있어요	En attente de la connexion ChatGPT
 @tomorrow	demain,? j['’]ai (?:un |une |mon |ma |des |le |la |l['’])?(.{2,28}?)(?:[.!]|$)|j['’]ai (?:un |une |mon |ma |des |le |la |l['’])?(.{2,28}?) demain
 @trip	voyage|vacances
 @whoami	comment je m['’]appelle|qui suis-je|mon prénom|mon nom
+통통 튀는 아이	Un petit bondisseur
+데굴데굴 구르는 아이	Un petit rouleur
+흐느적 춤추는 아이	Un danseur ondulant
+꿈틀꿈틀 느긋한 아이	Un petit ver tranquille
+후다닥 달리는 아이	Un petit fonceur
+통통이	Boing
+폴짝이	Hopi
+데굴이	Roulou
+동글이	Pointou
+살랑이	Brisette
+하늘이	Azur
+꼬물이	Tortillou
+말랑이	Mollou
+쌩쌩이	Zou
+번쩍이	Éclair
+그리기	Dessiner
+그리기. 그린 그림이 살아나요	Dessiner. Ton dessin prend vie
+마법 스케치북	Carnet magique
+그림 그리는 종이	Papier à dessin
+아무거나 그려 보세요.\n숨을 불어넣으면 살아나요!	Dessine ce que tu veux.\nSouffle dessus et il prend vie !
+그림은 이름을 지을 때 연결한 AI에게도 보여 줘요.	Pour trouver un nom, le dessin est aussi montré à ton IA connectée.
+가는 크레용	Crayon fin
+보통 크레용	Crayon moyen
+굵은 크레용	Crayon épais
+크레용 {0}번	Crayon {0}
+한 획 지우기	Annuler le trait
+꾹 눌러 숨 불어넣기	Maintiens pour souffler la vie
+후우우…	Fouuuu…
+살아났어요!	Il est vivant !
+{0} 그림을 보며 이름을 생각하고 있어요…	{0} regarde le dessin et cherche un nom…
+{0}의 생각: {1}!	{0} pense que c'est : {1} !
+집에 데려가기	Ramener à la maison
+스케치북 친구들	Amis du carnet
+방으로 부르기	Appeler dans la chambre
+쉬게 하기	Laisser se reposer
+지우기	Effacer
+스케치북이 꽉 찼어요. 한 친구를 지우면 새로 그릴 수 있어요.	Le carnet est plein. Efface un ami pour en dessiner un autre.
+보호자의 그림에서 {0} 태어났다	{0} est né d'un dessin
+{0}? 우리 이제 친구야!	{0} ? On est amis maintenant !
+종이에서 나왔어! 나도 종이에서 왔나?	Il est sorti du papier ! Moi aussi, je viens du papier ?
+{0}! 내 머리 위에 앉아 볼래?	{0} ! Tu veux t'asseoir sur ma tête ?
+{0}! 같이 놀자!	{0} ! On joue ?
+낑겨어어…!	Je suis coincééé… !
+으브브브! 볼이 접혔어!	Bwbwbw ! Mes joues sont pliées !
+좁아! 근데 좀 아늑해!	C'est serré ! Mais plutôt douillet !
+푸하! 살았다!	Ouf ! Libre !
+한 번 더 해 줘!	Encore une fois !
+휴우, 책갈피가 되는 줄 알았어.	Ouf, j'ai failli devenir un marque-page.
+꿈속 들여다보기	Regarder dans le rêve
+{0}의 꿈	Le rêve de {0}
+손가락으로 이끌어 꿈 조각을 잡아 보세요	Guide avec ton doigt pour attraper les morceaux de rêve
+살며시 나가기	Sortir sans bruit
+좋은 꿈이었어요	Quel beau rêve
+깨어나면 {0}도 이 꿈을 기억할 거예요.	{0} se souviendra de ce rêve au réveil.
+꿈 조각이 코인 {0}개로 바뀌었어요.	Les morceaux de rêve sont devenus {0} pièces.
+꿈속에서 너를 만났다	Je t'ai rencontré dans mon rêve
+나 네가 나오는 꿈 꿨어! 진짜야!	J'ai rêvé de toi ! Pour de vrai !
+{0} 산처럼 커졌어. 꼭대기부터 냠.	{0} grand comme une montagne ! Je commence par le sommet. Miam.
+하늘에서 {0} 비가 내려. 입만 벌리면 돼.	Il pleut : {0} ! Je n'ai qu'à ouvrir la bouche.
+{0} 집채만큼 커졌어. 머리 위에 태워 준대!	{0} est grand comme une maison et me porte sur sa tête !
+{0} 손을 잡고 구름을 건너는 중이야.	{0} et moi, on traverse les nuages main dans la main.
+여기는 {0}… 그런데 바닥이 폭신폭신해.	Ici, c'est {0}… mais le sol est tout moelleux.
+{0} 저 멀리서 손을 흔들어.	{0} me fait signe de très loin.
+별을 이으니까 {0} 이름이 떠올랐어.	J'ai relié les étoiles et le nom {0} est apparu.
+별을 이으니까 하트가 됐어. 네 거야.	J'ai relié les étoiles en un cœur. Il est pour toi.
+발밑이 없는데 하나도 안 무서워.	Il n'y a rien sous mes pieds et je n'ai même pas peur.
+달을 톡 치니까 종소리가 나.	J'ai tapoté la lune et elle a tinté.
+구름을 한 입 먹었어. 하늘 맛이야.	J'ai croqué un nuage. Ça a le goût du ciel.
+내 꼬리가 혜성이 됐어!	Ma queue est devenue une comète !
+사진 보여 주기	Montrer une photo
+사진 찍기	Prendre une photo
+사진 고르기	Choisir une photo
+사진은 {0}에게 한 번 보내고, 몽글에는 저장하지 않아요. 다른 사람이 나온 사진은 조심해 주세요.	La photo est envoyée une fois à {0} et n'est pas gardée dans Mongle. Attention aux photos d'autres personnes.
+사진은 이 폰에서 색깔만 봐요. AI를 연결하면 무엇이 찍혔는지도 알아봐요.	Sur ce téléphone, je ne vois que les couleurs. Avec une IA, ton animal saura ce qu'il y a dessus.
+이것 봐!	Regarde ça !
+펫에게 보여 준 사진	Photo montrée à ton animal
+보호자가 보여 준 사진을 봤다	J'ai vu une photo que tu m'as montrée
+카메라 앱을 열 수 없어요.	Impossible d'ouvrir l'appareil photo.
+깜깜하다! 여기 별 숨어 있지 {0}?	Tout noir ! Il y a des étoiles cachées, hein ? {0} !
+하얗고 폭신해 보여. 구름이야?	Blanc et tout doux. C'est un nuage ?
+우와, 딸기색이다! 먹어도 돼 {0}?	Oh, rouge fraise ! Ça se mange ? {0} !
+노릇노릇해! 햇볕 냄새가 날 것 같아.	Tout doré ! Ça doit sentir le soleil.
+초록초록하다! 저기서 데굴데굴 구르고 싶어 {0}.	Tout vert ! Je veux rouler là-dedans. {0} !
+파랗다! 하늘이야, 바다야?	Tout bleu ! C'est le ciel ou la mer ?
+{0} 꾹 눌러 보세요	Reste appuyé sur {0}
+누르고 있으면 메뉴가 열려요	Garde le doigt posé et un menu s'ouvre

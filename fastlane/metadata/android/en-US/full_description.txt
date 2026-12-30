@@ -2,6 +2,8 @@ Meet Mongle, a tiny pet that squishes softly under your fingertip.
 
 It hatches from an egg and grows into one of 16 looks, depending on how you care for it. A pet that gets lots of cuddles grows up differently from one that loves to play.
 
+• Living drawings: draw anything, press and hold, and it grows eyes and legs, jumps off the paper and moves in.
+• Dreams: step into your pet's dream while it sleeps.
 • Out and about: your pet hops out onto your home screen. Toss it and it sticks to the wall or bounces around. Draw a slide or a ball with crayon and it becomes real.
 • Chat: talk to it and it answers, remembering what you like and what you have planned.
 • Trips: pack a lunch, send it off, and it comes back with postcards and souvenirs.
@@ -13,7 +15,7 @@ It hatches from an egg and grows into one of 16 looks, depending on how you care
 Busy day? Take a break. Your pet never leaves or dies, and there are no ads.
 
 AI chat
-Basic chat and every game work without connecting anything. If you connect your own ChatGPT Plus or Pro account, or a Claude API key, your pet thinks up its own answers. Chats and memories are then sent to that company, and usage counts toward your own account. Connecting ChatGPT is for ages 14 and up. AI answers can be wrong, and you can report a strange answer inside the app.
+Basic chat and every game work without connecting anything. If you connect your own ChatGPT Plus or Pro account, or a Claude API key, your pet thinks up its own answers. Chats, memories and photos you show it are then sent to that company, and usage counts toward your own account. Connecting ChatGPT is for ages 14 and up. AI answers can be wrong, and you can report a strange answer inside the app.
 
 Permission
 "Display over other apps" is used only to draw your pet when it is out on your home screen. It never reads other apps. Everything else works without it.

@@ -114,6 +114,21 @@ class BrainTest {
         assertEquals("server-side-fallback-2026-07-01", headers.single()["anthropic-beta"])
     }
 
+    @Test fun `사진과 그림은 이번 말에만 실어 보낸다`() = runBlocking {
+        val talked = pet.copy(chat = listOf(ChatLine(false, "안녕", 1), ChatLine(true, "안녕!", 2)))
+        val brain = claude(200 to answer(good), 200 to answer("""{"what":"고래","name":"고롱이"}"""), 200 to answer("""{"title":"하늘 산책","lines":["하나","둘","셋","넷","다섯"]}"""))
+        brain.see(talked, "이것 봐!", byteArrayOf(1, 2, 3), 10)
+        val turns = seen[0]["messages"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(1, turns.count { it["content"] is kotlinx.serialization.json.JsonArray })
+        val (image, text) = turns.last()["content"]!!.jsonArray.map { it.jsonObject }
+        assertEquals("""{"type":"base64","media_type":"image/jpeg","data":"AQID"}""", image["source"].toString())
+        assertTrue("이것 봐!" in text["text"]!!.jsonPrimitive.content)
+        assertEquals(com.kokomasoft.mongle.ai.Christening("고롱이", "고래"), brain.christen(pet, byteArrayOf(1)))
+        val d = brain.dream(pet, com.kokomasoft.mongle.core.Dreams.of(pet), 10)
+        assertEquals("하늘 산책", d.title)
+        assertEquals("다섯", d.bits.last().line)
+    }
+
     @Test fun `Haiku에는 대체 모델 옵션을 보내지 않는다`() = runBlocking {
         claude(200 to answer(good), model = "claude-haiku-5-5").reply(pet, "안녕")
         assertNull(seen.single()["fallbacks"])

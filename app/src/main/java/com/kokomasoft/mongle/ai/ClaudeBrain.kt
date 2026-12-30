@@ -16,6 +16,7 @@ import kotlinx.serialization.json.putJsonObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Base64
 
 /**
  * Claude로 생각하는 두뇌. 말과 함께 표정, 몸짓, 기억할 사실을 정해진 JSON으로 받는다.
@@ -35,7 +36,7 @@ class ClaudeBrain(
             put("model", model)
             put("max_tokens", 8000)
             put("system", system)
-            putJsonArray("messages") { talk.forEach { add(message(if (it.fromPet) "assistant" else "user", it.text)) } }
+            putJsonArray("messages") { talk.forEach { add(message(it)) } }
             putJsonObject("output_config") {
                 put("effort", "low")
                 putJsonObject("format") {
@@ -103,9 +104,16 @@ class ClaudeBrain(
     }
 
     private companion object {
-        fun message(role: String, text: String) = buildJsonObject {
-            put("role", role)
-            put("content", text)
+        fun message(t: Turn) = buildJsonObject {
+            put("role", if (t.fromPet) "assistant" else "user")
+            if (t.image == null) put("content", t.text)
+            else putJsonArray("content") {
+                add(buildJsonObject {
+                    put("type", "image")
+                    putJsonObject("source") { put("type", "base64"); put("media_type", "image/jpeg"); put("data", Base64.getEncoder().encodeToString(t.image)) }
+                })
+                add(buildJsonObject { put("type", "text"); put("text", t.text) })
+            }
         }
     }
 }

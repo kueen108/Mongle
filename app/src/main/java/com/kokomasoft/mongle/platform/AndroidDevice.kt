@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.ui.graphics.ImageBitmap
 import com.kokomasoft.mongle.BuildConfig
 import com.kokomasoft.mongle.core.Lang
 import com.kokomasoft.mongle.core.PetState
@@ -15,6 +16,7 @@ import com.kokomasoft.mongle.core.Postcard
 import com.kokomasoft.mongle.core.Reports
 import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.ui.Device
+import com.kokomasoft.mongle.ui.Photo
 import com.kokomasoft.mongle.ui.Sfx
 import com.kokomasoft.mongle.ui.Spot
 import kotlinx.coroutines.Dispatchers
@@ -136,6 +138,28 @@ class AndroidDevice(private val context: Context) : Device {
         }
     }
 
+    private val motion = Motion(context)
+    override fun motion(on: Boolean, gravity: (Float, Float) -> Unit, fold: (Float) -> Unit) = if (on) motion.listen(gravity, fold) else motion.stop()
+
+    /** 카메라 앱이나 사진 고르는 창을 띄운다. 권한은 필요 없다. 그만두면 null을 돌려받는다. */
+    var takePhoto: (Uri, (Uri?) -> Unit) -> Unit = { _, done -> done(null) }
+    var pickPhoto: ((Uri?) -> Unit) -> Unit = { it(null) }
+
+    override fun photo(camera: Boolean, done: (Photo?) -> Unit) {
+        fun read(uri: Uri?) {
+            if (uri == null) { Snap.clear(context); done(null); return }
+            io.execute {
+                val p = Snap.read(context, uri)
+                // 보여 준 사진은 파일로 남기지 않는다.
+                Snap.clear(context)
+                main.post { done(p) }
+            }
+        }
+        if (camera) takePhoto(Snap.place(context), ::read) else pickPhoto(::read)
+    }
+
+    override fun jpeg(image: ImageBitmap) = Snap.jpeg(image)
+
     private val reports = File(context.filesDir, "reports.jsonl")
 
     /** 먼저 적어 두고 보낸다. 못 보낸 것은 다음에 앱을 열 때 다시 보낸다. */
@@ -157,6 +181,7 @@ class AndroidDevice(private val context: Context) : Device {
     fun sendLeftReports() = io.execute { sendReports() }
 
     fun release() {
+        motion.stop()
         tune.release()
         io.shutdown()
         sounds.release()

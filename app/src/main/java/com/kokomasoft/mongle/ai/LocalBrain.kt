@@ -6,10 +6,12 @@ import com.kokomasoft.mongle.core.Deed
 import com.kokomasoft.mongle.core.Korean
 import com.kokomasoft.mongle.core.Lang
 import com.kokomasoft.mongle.core.Mood
+import com.kokomasoft.mongle.core.Nature
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Plan
 import com.kokomasoft.mongle.core.Species
 import com.kokomasoft.mongle.core.Stage
+import com.kokomasoft.mongle.core.Tint
 import com.kokomasoft.mongle.core.Trait
 import com.kokomasoft.mongle.core.SKIP_QUESTION
 import com.kokomasoft.mongle.core.Words
@@ -133,6 +135,35 @@ class LocalBrain(private val random: Random = Random.Default) : PetBrain {
                 PetReply(pick(tr("음… 어려운 질문이다. 배 깔고 생각해 볼게."), tr("나는 잘 모르겠어. 너는 어떻게 생각해?"), tr("그건 비밀이야 {0}.", q)), Mood.CURIOUS)
             else -> PetReply(pick(tr("응응, 그래서?"), tr("헉. 더 얘기해 줘 {0}.", q), tr("오… 그건 처음 들어."), tr("나 지금 귀 쫑긋했어 {0}.", q), tr("흐음. 나라면 일단 간식부터 먹었을걸."), tr("그 얘기 좋다. 조금만 더 해 줘.")), Mood.CURIOUS, Act.NOD)
         }
+    }
+
+    /** 사진을 알아보지는 못하지만, 가장 많은 빛깔은 느낀다. */
+    fun see(s: PetState, tint: Tint): PetReply {
+        val q = quirk(s)
+        return PetReply(
+            when (tint) {
+                Tint.DARK -> tr("깜깜하다! 여기 별 숨어 있지 {0}?", q)
+                Tint.PALE -> tr("하얗고 폭신해 보여. 구름이야?")
+                Tint.RED -> tr("우와, 딸기색이다! 먹어도 돼 {0}?", q)
+                Tint.YELLOW -> tr("노릇노릇해! 햇볕 냄새가 날 것 같아.")
+                Tint.GREEN -> tr("초록초록하다! 저기서 데굴데굴 구르고 싶어 {0}.", q)
+                Tint.BLUE -> tr("파랗다! 하늘이야, 바다야?")
+            },
+            if (tint == Tint.DARK) Mood.CURIOUS else Mood.EXCITED, if (tint == Tint.DARK) Act.NOD else Act.HOP,
+        )
+    }
+
+    /** 움직임에 어울리는 이름. 이미 있는 이름은 피한다. */
+    fun christen(s: PetState, n: Nature): Christening {
+        val names = when (n) {
+            Nature.BOUNCY -> listOf(tr("통통이"), tr("폴짝이"))
+            Nature.ROLLY -> listOf(tr("데굴이"), tr("동글이"))
+            Nature.SWAYING -> listOf(tr("살랑이"), tr("하늘이"))
+            Nature.WIGGLY -> listOf(tr("꼬물이"), tr("말랑이"))
+            Nature.ZIPPY -> listOf(tr("쌩쌩이"), tr("번쩍이"))
+        }
+        val used = s.buddies.map { it.name }.toSet()
+        return Christening(names.shuffled(random).let { all -> all.firstOrNull { it !in used } ?: all.first() })
     }
 
     private fun memoryLine(s: PetState): String {

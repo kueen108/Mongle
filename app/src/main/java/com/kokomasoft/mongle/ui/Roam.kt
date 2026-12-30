@@ -15,6 +15,7 @@ import com.kokomasoft.mongle.core.Mood
 import com.kokomasoft.mongle.core.PetEngine
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Pt
+import com.kokomasoft.mongle.core.Settings
 import com.kokomasoft.mongle.core.Slot
 import com.kokomasoft.mongle.core.tr
 import kotlin.math.PI
@@ -124,11 +125,19 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     private var quiet = 40f
     private var taps = 0; private var tapAge = 9f
     private var hinted = false
+    /** 처음 나왔을 때 "꾹 누르면 메뉴가 열린다"를 손가락 그림으로 보여 준다. 아래 앱을 막지 않고, 눌러 보거나 [GUIDE]초가 지나면 사라진다. */
+    private var teaching = false
+    var guideAge = 0f; private set
+    val guide get() = teaching && bubble == null && !stageTouch && !leaving && mode == Mode.STAND
     private var untouched = 0f
     private var eatingToy: ToyKind? = null
     private var afterEat = 0f
     private var music = false; private var beat = 0f
     var dizzy = 0f; private set
+
+    /** 따라 나온 그림 친구. 스케치북에서 가장 늦게 부른 친구가 온다. */
+    val pal: Pal? = start.buddies.lastOrNull { it.out }?.let { Pal(it, random) }
+    val palHidden get() = pal?.out != true || drawing || menu && big != null || big?.kiss == false || shrink <= 0f
 
     var big: Big? = null; private set
     var toy: Toy? = null; private set
@@ -166,11 +175,11 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     /** 크게 그리는 동안에는 작은 창의 펫을 숨긴다. */
     val bodyHidden get() = big != null || mode == Mode.BOXED && toy?.kind == ToyKind.BOX
     /** 화면 전체를 덮는 창이 필요한지. */
-    val stageShown get() = stageTouch || bubble != null || line != null || glints.isNotEmpty() || print > 0f || door != null || toy?.kind == ToyKind.BALLOON
+    val stageShown get() = stageTouch || guide || bubble != null || line != null || glints.isNotEmpty() || print > 0f || door != null || toy?.kind == ToyKind.BALLOON
     /** 이때만 화면의 터치를 받는다. 나머지는 아래 앱으로 그대로 지나간다. */
     val stageTouch get() = menu || drawing || big != null
     /** 가만히 있을 때는 천천히 그려서 배터리를 아낀다. */
-    val calm get() = !stageTouch && toy == null && line == null && glints.isEmpty() && door == null && (mode == Mode.STAND && proud <= 0f && abs(vx) + abs(vy) < 4f || mode == Mode.PEEK) && anim.eating == null
+    val calm get() = !stageTouch && !guide && toy == null && line == null && glints.isEmpty() && door == null && (mode == Mode.STAND && proud <= 0f && abs(vx) + abs(vy) < 4f || mode == Mode.PEEK) && anim.eating == null && pal?.still != false
 
     init { sync() }
 
@@ -199,12 +208,16 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
 
     /** 앱 화면에 서 있던 자리에서 그대로 튀어나온다. */
     fun enter(from: Spot?) {
-        hinted = pet.doodles.isNotEmpty()
+        val taught = pet.settings.menuTaught
+        // 그림을 그려 본 보호자는 메뉴를 이미 안다. 못 보고 지나쳤을 수 있으니 두 번째 마실까지는 알려 준다.
+        hinted = pet.doodles.isNotEmpty() || taught >= 2
+        teaching = !hinted
+        guideAge = 0f
         if (from == null) { x = width / 2; y = top + half + 10f; return }
         x = from.x; y = (from.y - half - 90f).coerceIn(top + half, bottom - half)
         big = Big(from, Spot(x, y + half, scale), 0f, 0.6f, 0f, 0f, 70f, false) {
             mode = Mode.FREE; vy = -260f
-            say(if (hinted) listOf(tr("바깥이다!"), tr("바깥 공기 좋다!"), tr("여기 넓다!")).random(random) else tr("바깥이다! 나를 꾹 눌러 봐!"), 5f)
+            say(if (hinted) listOf(tr("바깥이다!"), tr("바깥 공기 좋다!"), tr("여기 넓다!")).random(random) else tr("바깥이다! 나를 꾹 눌러 봐!"), if (hinted) 5f else 2.4f)
             sound(Sfx.CHIRP)
         }
         sound(Sfx.GROW)
@@ -333,6 +346,8 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         if (mode == Mode.HELD) release()
         menu = true
         hinted = true
+        teaching = false
+        if (pet.settings.menuTaught != Settings.KNOWN) change(pet.copy(settings = pet.settings.copy(menuTaught = Settings.KNOWN)))
         bubble = null
         goal = null
         sound(Sfx.POP)
@@ -499,6 +514,29 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
 
     // ---- 매 프레임 ----
 
+    private fun stepPal(p: Pal, dt: Float) {
+        val (lo, hi) = span()
+        val ground = when { downX > 0 -> right; downX < 0 -> left; downY > 0 -> bottom; else -> top }
+        val mid = (lo + hi) / 2
+        // 바닥 위의 점 = 바닥 방향으로 mid만큼 + 바닥 변의 자리.
+        val bx = if (downX != 0f) ground else rightX * mid; val by = if (downY != 0f) ground else rightY * mid
+        p.floor(bx, by, rightX, rightY, -downX, -downY, hi - lo)
+        if (!p.out && big == null && mode == Mode.STAND) p.appear((dot(x, y) - mid + if (dot(x, y) < mid) 80f else -80f).coerceIn(lo - mid + 40f, hi - mid - 40f))
+        p.shrink = shrink
+        val hat = if (pet.worn[com.kokomasoft.mongle.core.Slot.HAT] != null) 10f else 0f
+        p.step(dt, dot(x, y) - mid, side, if (mode == Mode.STAND && big == null) (petShape(pet.stage).height - 6f + hat) * scale else null, pet.sleeping, door?.let { dot(it.x, it.y) - mid })
+        if (p.sprite.thud) { p.sprite.thud = false; if (mode == Mode.STAND && abs(p.x - x) < 110f && !pet.sleeping) anim.bump(0.8f) }
+        if (p.sprite.landedOnHead) { p.sprite.landedOnHead = false; anim.bump(2f); burst(Spark.HEART, 2); sound(Sfx.POP) }
+    }
+
+    fun palDrag(px: Float, py: Float) { if (big == null && !leaving) pal?.let { if (it.sprite.mode != Sprite.Mode.HELD) sound(Sfx.POP); it.drag(px, py) } }
+    fun palRelease() { pal?.release() }
+    fun palTap() {
+        if (big != null || leaving) return
+        pal?.tap(); sound(Sfx.POP)
+        if (mode == Mode.STAND && !pet.sleeping && bubble == null && random.nextInt(3) == 0) say(tr("{0}! 같이 놀자!", pal!!.sprite.buddy.name), 2.5f)
+    }
+
     fun step(dtRaw: Float) {
         val dt = dtRaw.coerceIn(0f, 0.034f)
         anim.step(dt)
@@ -511,8 +549,14 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         line?.let { if (it.fade >= 0f) { it.fade += dt / 1.1f; if (it.fade >= 1f) line = null } else if (mode != Mode.RIDE && mode != Mode.LEAP) it.fade = 0f }
         glints.forEach { it.age += dt; it.vy += downY * 700f * dt; it.vx += downX * 700f * dt; it.x += it.vx * dt; it.y += it.vy * dt }
         glints.removeAll { it.age > 1.1f }
+        if (guide) {
+            if (guideAge == 0f) change(pet.copy(settings = pet.settings.copy(menuTaught = pet.settings.menuTaught + 1)))
+            guideAge += dt; quiet = max(quiet, 12f)
+            if (guideAge > GUIDE) teaching = false
+        }
         flat = ease(flat, if (mode == Mode.STUCK) 1f else 0f, 16f, dt)
 
+        pal?.let { stepPal(it, dt) }
         big?.let { b ->
             b.t += dt
             if (b.kiss && !b.printed && b.t > b.goIn + 0.12f) { b.printed = true; print = 1f; anim.bump(3f); sound(Sfx.POP) }
@@ -710,7 +754,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         val at = dot(x, y).coerceIn(lo + side, max(lo + side, hi - side))
         x += rightX * (at - dot(x, y)); y += rightY * (at - dot(x, y))
         angle = turnTo(angle, floorAngle, 14f, dt)
-        if (pet.sleeping || menu || drawing || dizzy > 0f || anim.eating != null) return
+        if (pet.sleeping || menu || drawing || guide || dizzy > 0f || anim.eating != null) return
         if (music) { beat -= dt; if (beat <= 0f) { beat = 1.36f; anim.act(if (random.nextInt(4) == 0) Act.HOP else Act.WIGGLE); burst(Spark.NOTE, 1) } }
         val t = toy
         if (t != null && !t.held && !leaving) chase(t)
@@ -985,6 +1029,9 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     }
 
     companion object {
+        /** 꾹 누르기 안내를 보여 주는 시간과, 손가락이 한 번 눌렀다 떼는 시간. */
+        const val GUIDE = 16f
+        const val GUIDE_BEAT = 2.4f
         /** 펫을 그리는 창의 한 변. 어느 쪽으로 누워도 귀와 꼬리까지 들어간다. */
         const val BODY = 148f
         private const val GRAVITY = 2400f

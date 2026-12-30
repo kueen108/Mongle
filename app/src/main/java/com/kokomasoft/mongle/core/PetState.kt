@@ -49,7 +49,11 @@ data class Settings(
     val auto: Boolean = false,
     /** ChatGPT 플랜을 쓴다는 안내를 보았는지. */
     val gptSeen: Boolean = false,
-)
+    /** 홈 화면에서 펫을 꾹 누르면 메뉴가 열린다는 안내를 보인 횟수. 한 번이라도 메뉴를 열면 [KNOWN]이 되어 다시 보이지 않는다. */
+    val menuTaught: Int = 0,
+) {
+    companion object { const val KNOWN = 9 }
+}
 
 @Serializable
 data class PetState(
@@ -110,6 +114,9 @@ data class PetState(
     val lines: Lines = Lines(),
     /** 대화창 밖에서 마지막으로 한 혼잣말. 보호자가 거기에 대꾸할 수 있다. */
     val aside: String = "",
+    /** 스케치북에 그려서 살아난 친구들. */
+    val buddies: List<Buddy> = emptyList(),
+    val dreams: List<Dream> = emptyList(),
     /** 마지막으로 말한 언어. 바뀌면 예전 언어로 떠올려 둔 말을 버린다. */
     val tongue: String = "ko",
 ) {

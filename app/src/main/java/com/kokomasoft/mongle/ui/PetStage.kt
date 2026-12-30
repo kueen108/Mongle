@@ -8,29 +8,39 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import com.kokomasoft.mongle.art.DayPhase
 import com.kokomasoft.mongle.art.Eyes
+import com.kokomasoft.mongle.art.FLOOR_AT
 import com.kokomasoft.mongle.art.PetPose
+import com.kokomasoft.mongle.art.RoomLayer
 import com.kokomasoft.mongle.art.Season
 import com.kokomasoft.mongle.art.STAND_AT
 import com.kokomasoft.mongle.art.drawBlanket
+import com.kokomasoft.mongle.art.drawBuddy
 import com.kokomasoft.mongle.art.drawFood
 import com.kokomasoft.mongle.art.drawHeart
 import com.kokomasoft.mongle.art.drawNightVeil
@@ -64,17 +74,37 @@ fun PetStage(
     onPoop: () -> Unit,
     onScrub: (Float) -> Unit,
     onVisitor: () -> Unit = {},
+    onSqueeze: (Boolean) -> Unit = {},
+    onBuddy: () -> Unit = {},
+    room: Playroom = remember { Playroom() },
+    depth: Depth = remember { Depth() },
     season: Season = Season.SUMMER,
     /** 홈 화면에 나가 있어 방이 비었다. */
     away: Boolean = false,
     modifier: Modifier = Modifier,
     running: Boolean = true,
 ) {
+    val squeeze by rememberUpdatedState(onSqueeze)
+    val buddyTouched by rememberUpdatedState(onBuddy)
+    val kept by rememberUpdatedState(pet)
+    val washing by rememberUpdatedState(foam != null)
+    var pressed by remember { mutableStateOf(false) }
+    fun live(dt: Float) {
+        depth.step(dt)
+        val tight = depth.pinch > if (pressed) 0.12f else 0.4f
+        if (tight != pressed) { pressed = tight; squeeze(tight) }
+        anim.pinch = if (kept.sleeping || washing) 0f else depth.pinch
+        anim.step(dt)
+        val shape = petShape(kept.stage)
+        val hat = if (kept.worn[Slot.HAT] != null) 10f else 0f
+        room.pinch = depth.pinch
+        room.step(dt, anim, (shape.height * (1f - anim.pose.squash) + anim.pose.lift + hat - 6f) * PET_SCALE, kept.sleeping, washing || kept.trip != null)
+    }
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
         var last = 0L
         while (true) withFrameNanos { now ->
-            if (last != 0L) anim.step((now - last) / 1e9f)
+            if (last != 0L) live(((now - last) / 1e9f).coerceIn(0f, 0.05f))
             last = now
         }
     }
@@ -88,9 +118,21 @@ fun PetStage(
     val now by rememberUpdatedState(pet)
     val gone by rememberUpdatedState(away)
 
+    val side = LocalSpill.current
     Box(modifier) {
-        // 방은 거의 바뀌지 않으므로 따로 그려 매 프레임 다시 그리지 않는다.
-        Canvas(Modifier.fillMaxSize()) { drawRoom(pet.room, phase, pet.sleeping, season) }
+        // 방은 거의 바뀌지 않으므로 겹마다 한 번만 그려 두고, 기울일 때는 겹을 밀기만 한다.
+        for (l in RoomLayer.entries) Canvas(
+            Modifier.fillMaxSize().graphicsLayer {
+                val u = size.width / 400f
+                translationX = depth.x * l.slide * u
+                translationY = depth.y * l.slide * 0.3f * u
+                if (l == RoomLayer.WALL || l == RoomLayer.FLOOR) { scaleX = 1.07f; transformOrigin = TransformOrigin(0.5f, FLOOR_AT); scaleY = 1.03f }
+                val k = depth.pinch
+                if (l == RoomLayer.LEFT) { translationX += k * 62f * u; rotationZ = k * 7f; transformOrigin = TransformOrigin(0.11f, FLOOR_AT + 0.04f) }
+                if (l == RoomLayer.RIGHT) { translationX -= k * 72f * u; rotationZ = -k * 6f; transformOrigin = TransformOrigin(0.89f, FLOOR_AT + 0.03f) }
+            },
+        ) { drawRoom(l, pet.room, phase, pet.sleeping, season, if (l == RoomLayer.VIEW) Offset(depth.x * 24f, depth.y * 12f) else Offset.Zero, side.toPx()) }
+        if (phase == DayPhase.SUNSET) Canvas(Modifier.fillMaxSize()) { val more = side.toPx(); drawRect(Color(0x14FF7A3C), Offset(-more, 0f), Size(size.width + more * 2, size.height)) }
         Canvas(
             Modifier.fillMaxSize().pointerInput(Unit) {
                 awaitEachGesture {
@@ -99,6 +141,25 @@ fun PetStage(
                     val stand = Offset(size.width / 2f, size.height * STAND_AT)
                     val hit = POOP_SPOTS.take(poops).lastOrNull { s ->
                         hypot(down.position.x - stand.x - s.x * u, down.position.y - stand.y - (s.y - 20f) * u) < 34f * u
+                    }
+                    fun away(p: Offset) = Offset((p.x - stand.x) / u, (p.y - stand.y) / u)
+                    val friend = if (scrubbing) null else room.touch(away(down.position).x, away(down.position).y)
+                    if (friend != null) {
+                        var far = 0f
+                        while (true) {
+                            val all = awaitPointerEvent().changes
+                            val on = all.filter { it.pressed }
+                            if (on.size >= 2 && friend.mode != Sprite.Mode.HELD && !scrubbing) { pinched(on[0].position, on[1].position, depth); return@awaitEachGesture }
+                            val c = all.firstOrNull { it.id == down.id } ?: break
+                            if (!c.pressed) break
+                            far += c.positionChange().getDistance()
+                            val at = away(c.position)
+                            if (far > 10f * u) { if (friend.mode != Sprite.Mode.HELD) friend.grab(at.x, at.y) else friend.drag(at.x, at.y) }
+                            c.consume()
+                        }
+                        if (friend.mode == Sprite.Mode.HELD) friend.release() else friend.poke()
+                        buddyTouched()
+                        return@awaitEachGesture
                     }
                     if (now.trip != null || gone) return@awaitEachGesture
                     if (hit != null && !scrubbing) { poop(); return@awaitEachGesture }
@@ -109,12 +170,26 @@ fun PetStage(
                         return hypot(dx, dy) < 112f * u
                     }
                     if (now.visitor != null && !now.sleeping && !scrubbing && !near(down.position) &&
-                        hypot(down.position.x - stand.x - VISITOR_SPOT.x * u, down.position.y - stand.y - (VISITOR_SPOT.y - 40f) * u) < 52f * u) { visitor(); return@awaitEachGesture }
+                        hypot(down.position.x - stand.x - VISITOR_SPOT.x * u, down.position.y - stand.y - (VISITOR_SPOT.y - 40f) * u) < 52f * u) {
+                        // 손가락 하나가 친구 위에 놓였어도 두 손가락이면 오므리는 것이다.
+                        while (true) {
+                            val on = awaitPointerEvent().changes.filter { it.pressed }
+                            if (on.size >= 2) { pinched(on[0].position, on[1].position, depth); return@awaitEachGesture }
+                            if (on.isEmpty()) break
+                        }
+                        visitor(); return@awaitEachGesture
+                    }
                     var moved = 0f
                     var inside = near(down.position)
                     val startedInside = inside
                     while (true) {
                         val e = awaitPointerEvent()
+                        val two = e.changes.filter { it.pressed }
+                        if (two.size >= 2 && !scrubbing) {
+                            anim.petting = false
+                            pinched(two[0].position, two[1].position, depth)
+                            return@awaitEachGesture
+                        }
                         val c = e.changes.firstOrNull() ?: break
                         if (!c.pressed) break
                         val d = c.positionChange().getDistance()
@@ -137,21 +212,53 @@ fun PetStage(
             },
         ) {
             anim.frame // 프레임마다 다시 그리기 위한 구독
-            drawStage(pet, anim, foam, away)
+            drawStage(pet, anim, foam, away, room, depth.pinch, side.toPx())
         }
     }
 }
 
-private fun DrawScope.drawStage(pet: PetState, anim: PetAnimator, foam: Float?, away: Boolean) {
+/** 두 손가락으로 방을 오므리면 접는 폰처럼 펫이 끼인다. 한 손가락이라도 떼면 풀린다. */
+private suspend fun AwaitPointerEventScope.pinched(a: Offset, b: Offset, depth: Depth) {
+    var most = (a - b).getDistance()
+    while (true) {
+        val n = awaitPointerEvent().changes.filter { it.pressed }
+        if (n.size < 2) break
+        val d = (n[0].position - n[1].position).getDistance()
+        most = maxOf(most, d)
+        depth.squeeze((1f - d / most) * 1.7f)
+        n.forEach { it.consume() }
+    }
+    depth.squeeze(0f)
+}
+
+/** 펫보다 가까운 것은 기울일 때 반대쪽으로 밀린다. */
+private val RoomLayer.slide get() = when (this) {
+    RoomLayer.WALL, RoomLayer.VIEW, RoomLayer.WINDOW -> 13f
+    RoomLayer.SHELF -> 8.5f
+    RoomLayer.FLOOR -> 6f
+    RoomLayer.LEFT, RoomLayer.RIGHT -> 5f
+    RoomLayer.RUG -> 1.5f
+}
+
+private fun DrawScope.drawSprite(s: Sprite, stand: Offset, u: Float) {
+    val k = u * s.scale
+    // 떠 있어도 그림자는 바닥에 남는다.
+    drawBuddy(s.body, s.pose, Offset(stand.x + s.x * u, stand.y + s.z * u), k, shadow = s.mode != Sprite.Mode.ON_HEAD)
+    withTransform({ translate(stand.x + s.x * u, stand.y + (s.z - s.up) * u); scale(u, u, Offset.Zero) }) { for (p in s.particles) drawSpark(p) }
+}
+
+private fun DrawScope.drawStage(pet: PetState, anim: PetAnimator, foam: Float?, away: Boolean, room: Playroom, pinch: Float, spill: Float) {
     val u = size.width / 400f
     val k = u * PET_SCALE
     val stand = Offset(size.width / 2f, size.height * STAND_AT)
     val o = Offset(stand.x + anim.x * k, stand.y)
 
-    if (pet.sleeping) drawNightVeil(1f)
+    if (pet.sleeping) drawNightVeil(1f, spill)
     for (s in POOP_SPOTS.take(pet.poops).filter { it.y < 30f }) drawPoop(Offset(stand.x + s.x * u, stand.y + s.y * u), 1.15f * u, anim.time)
 
-    if (pet.trip != null || away) return
+    val (front, back) = room.sprites.sortedBy { it.z }.partition { it.z > 0f || it.mode == Sprite.Mode.ON_HEAD || it.mode == Sprite.Mode.HELD }
+    for (s in back) drawSprite(s, stand, u)
+    if (pet.trip != null || away) { for (s in front) drawSprite(s, stand, u); return }
     if (!pet.sleeping && foam == null) pet.visitor?.let { v ->
         val t = anim.time
         drawPet(
@@ -172,6 +279,7 @@ private fun DrawScope.drawStage(pet: PetState, anim: PetAnimator, foam: Float?, 
         drawBlanket(o, k, shape.halfWidth, shape.height, anim.pose.squash * 20f)
     }
     if (foam != null) drawTub(stand, k, foam, anim.time)
+    for (s in front) drawSprite(s, stand, u)
     for (s in POOP_SPOTS.take(pet.poops).filter { it.y >= 30f }) drawPoop(Offset(stand.x + s.x * u, stand.y + s.y * u), 1.15f * u, anim.time)
 
     anim.eating?.let { f ->
@@ -184,6 +292,11 @@ private fun DrawScope.drawStage(pet: PetState, anim: PetAnimator, foam: Float?, 
 
     withTransform({ translate(stand.x, stand.y); scale(k, k, Offset.Zero) }) {
         for (p in anim.particles) drawSpark(p)
+    }
+    if (pinch > 0.02f) {
+        // 책장이 접히듯 양쪽에서 그늘이 다가온다.
+        val a = (0.30f * pinch).coerceIn(0f, 0.36f)
+        drawRect(Brush.horizontalGradient(0f to Color(0xFF6B4034).copy(alpha = a), 0.34f to Color.Transparent, 0.66f to Color.Transparent, 1f to Color(0xFF6B4034).copy(alpha = a), startX = -spill, endX = size.width + spill), Offset(-spill, 0f), Size(size.width + spill * 2, size.height))
     }
 }
 

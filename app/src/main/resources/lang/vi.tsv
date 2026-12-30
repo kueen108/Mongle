@@ -772,3 +772,89 @@ ChatGPT 로그인을 기다리고 있어요	Đang chờ đăng nhập ChatGPT
 @tomorrow	(?:ngày )?mai (?:mình |tớ |tôi )?(?:có |phải |đi )?(.{2,28}?)(?:[.!]|$)
 @trip	du lịch|chuyến đi|nghỉ mát
 @whoami	(?:mình|tớ|tôi) tên (?:là )?gì|(?:mình|tớ|tôi) là ai|tên (?:mình|tớ|tôi)
+통통 튀는 아이	Bé nhảy tưng tưng
+데굴데굴 구르는 아이	Bé lăn lông lốc
+흐느적 춤추는 아이	Bé múa đung đưa
+꿈틀꿈틀 느긋한 아이	Bé ngọ nguậy thong thả
+후다닥 달리는 아이	Bé chạy vèo vèo
+통통이	Tưng Tưng
+폴짝이	Nhảy Nhót
+데굴이	Lăn Lăn
+동글이	Tròn Tròn
+살랑이	Đung Đưa
+하늘이	Bầu Trời
+꼬물이	Ngọ Nguậy
+말랑이	Mềm Mềm
+쌩쌩이	Vèo Vèo
+번쩍이	Tia Chớp
+그리기	Vẽ
+그리기. 그린 그림이 살아나요	Vẽ. Bức vẽ sẽ sống dậy
+마법 스케치북	Sổ vẽ phép thuật
+그림 그리는 종이	Giấy vẽ
+아무거나 그려 보세요.\n숨을 불어넣으면 살아나요!	Hãy vẽ bất cứ thứ gì.\nThổi hơi vào là nó sống dậy!
+그림은 이름을 지을 때 연결한 AI에게도 보여 줘요.	Để đặt tên, bức vẽ cũng được cho AI đã kết nối xem.
+가는 크레용	Bút sáp mảnh
+보통 크레용	Bút sáp vừa
+굵은 크레용	Bút sáp đậm
+크레용 {0}번	Bút sáp số {0}
+한 획 지우기	Xóa một nét
+꾹 눌러 숨 불어넣기	Nhấn giữ để thổi hồn
+후우우…	Phùuuu…
+살아났어요!	Sống dậy rồi!
+{0} 그림을 보며 이름을 생각하고 있어요…	{0} đang ngắm bức vẽ và nghĩ tên…
+{0}의 생각: {1}!	{0} nghĩ là: {1}!
+집에 데려가기	Đưa về nhà
+스케치북 친구들	Bạn trong sổ vẽ
+방으로 부르기	Gọi vào phòng
+쉬게 하기	Cho nghỉ ngơi
+지우기	Xóa
+스케치북이 꽉 찼어요. 한 친구를 지우면 새로 그릴 수 있어요.	Sổ vẽ đầy rồi. Xóa một bạn để vẽ bạn mới.
+보호자의 그림에서 {0} 태어났다	{0} được sinh ra từ bức vẽ
+{0}? 우리 이제 친구야!	{0}? Giờ tụi mình là bạn nhé!
+종이에서 나왔어! 나도 종이에서 왔나?	Bước ra từ giấy kìa! Mình cũng từ giấy ra hả?
+{0}! 내 머리 위에 앉아 볼래?	{0}! Muốn ngồi lên đầu mình không?
+{0}! 같이 놀자!	{0}! Chơi với mình đi!
+낑겨어어…!	Kẹt rồiii…!
+으브브브! 볼이 접혔어!	Bwbwbw! Má mình bị gập rồi!
+좁아! 근데 좀 아늑해!	Chật quá! Mà cũng ấm cúng!
+푸하! 살았다!	Phù! Thoát rồi!
+한 번 더 해 줘!	Làm lại đi!
+휴우, 책갈피가 되는 줄 알았어.	Phù, suýt thành cái kẹp sách.
+꿈속 들여다보기	Ngó vào giấc mơ
+{0}의 꿈	Giấc mơ của {0}
+손가락으로 이끌어 꿈 조각을 잡아 보세요	Dùng ngón tay dẫn đường để bắt mảnh giấc mơ
+살며시 나가기	Rón rén đi ra
+좋은 꿈이었어요	Một giấc mơ đẹp
+깨어나면 {0}도 이 꿈을 기억할 거예요.	Thức dậy, {0} cũng sẽ nhớ giấc mơ này.
+꿈 조각이 코인 {0}개로 바뀌었어요.	Mảnh giấc mơ đã biến thành {0} xu.
+꿈속에서 너를 만났다	Mình gặp bạn trong mơ
+나 네가 나오는 꿈 꿨어! 진짜야!	Mình mơ thấy bạn đó! Thật mà!
+{0} 산처럼 커졌어. 꼭대기부터 냠.	{0} to như ngọn núi! Mình ăn từ đỉnh. Măm.
+하늘에서 {0} 비가 내려. 입만 벌리면 돼.	Trời mưa {0}. Chỉ cần há miệng thôi.
+{0} 집채만큼 커졌어. 머리 위에 태워 준대!	{0} to bằng ngôi nhà, còn cho mình ngồi trên đầu!
+{0} 손을 잡고 구름을 건너는 중이야.	Mình và {0} nắm tay nhau đi qua mây.
+여기는 {0}… 그런데 바닥이 폭신폭신해.	Đây là {0}… mà mặt đất mềm xốp ghê.
+{0} 저 멀리서 손을 흔들어.	{0} đang vẫy tay từ xa.
+별을 이으니까 {0} 이름이 떠올랐어.	Nối các vì sao lại, tên {0} hiện ra.
+별을 이으니까 하트가 됐어. 네 거야.	Nối các vì sao lại thành trái tim. Tặng bạn đó.
+발밑이 없는데 하나도 안 무서워.	Dưới chân chẳng có gì mà mình không sợ chút nào.
+달을 톡 치니까 종소리가 나.	Gõ nhẹ mặt trăng, nó kêu như chuông.
+구름을 한 입 먹었어. 하늘 맛이야.	Mình cắn một miếng mây. Vị bầu trời.
+내 꼬리가 혜성이 됐어!	Đuôi mình thành sao chổi rồi!
+사진 보여 주기	Cho xem ảnh
+사진 찍기	Chụp ảnh
+사진 고르기	Chọn ảnh
+사진은 {0}에게 한 번 보내고, 몽글에는 저장하지 않아요. 다른 사람이 나온 사진은 조심해 주세요.	Ảnh được gửi một lần tới {0} và không lưu trong Mongle. Hãy cẩn thận với ảnh có người khác.
+사진은 이 폰에서 색깔만 봐요. AI를 연결하면 무엇이 찍혔는지도 알아봐요.	Trên máy này mình chỉ nhìn màu sắc. Kết nối AI để bé biết trong ảnh có gì.
+이것 봐!	Nhìn này!
+펫에게 보여 준 사진	Ảnh đã cho bé xem
+보호자가 보여 준 사진을 봤다	Mình đã xem ảnh bạn cho xem
+카메라 앱을 열 수 없어요.	Không mở được ứng dụng máy ảnh.
+깜깜하다! 여기 별 숨어 있지 {0}?	Tối quá! Có sao trốn ở đây phải không? {0}!
+하얗고 폭신해 보여. 구름이야?	Trắng và bông xốp. Mây hả?
+우와, 딸기색이다! 먹어도 돼 {0}?	Ồ, màu dâu tây! Ăn được không? {0}!
+노릇노릇해! 햇볕 냄새가 날 것 같아.	Vàng ươm! Chắc thơm mùi nắng.
+초록초록하다! 저기서 데굴데굴 구르고 싶어 {0}.	Xanh mướt! Mình muốn lăn ở đó. {0}!
+파랗다! 하늘이야, 바다야?	Xanh dương! Trời hay biển vậy?
+{0} 꾹 눌러 보세요	Hãy nhấn giữ {0}
+누르고 있으면 메뉴가 열려요	Cứ giữ như vậy, bảng chọn sẽ mở ra

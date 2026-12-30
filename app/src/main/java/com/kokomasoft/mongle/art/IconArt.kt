@@ -20,7 +20,7 @@ import com.kokomasoft.mongle.core.Food
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class Glyph { FOOD, PLAY, BATH, SLEEP, SUN, CHAT, CLOSET, DIARY, GEAR, COIN, HEART, SMILE, DROP, BOLT, SEND, CLOSE, CHECK, BURR, ALBUM, QUEST, TRAVEL, FLAG, LOCK, SHARE }
+enum class Glyph { FOOD, PLAY, BATH, SLEEP, SUN, CHAT, CLOSET, DIARY, GEAR, COIN, HEART, SMILE, DROP, BOLT, SEND, CLOSE, CHECK, BURR, ALBUM, QUEST, TRAVEL, FLAG, LOCK, SHARE, CRAYON, CAMERA, PICTURE }
 
 private fun pen(w: Float) = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)
 private fun DrawScope.ink(p: Path, fill: Color, line: Color, w: Float = 3.2f) { drawPath(p, fill); drawPath(p, line, style = pen(w)) }
@@ -61,6 +61,27 @@ fun DrawScope.drawGlyph(g: Glyph, center: Offset, s: Float, tint: Color = InkBro
                 val t = Path().apply { moveTo(-10f, 7f); lineTo(-12f, 19f); lineTo(2f, 9f); close() }
                 ink(Path.combine(PathOperation.Union, b, t), Color(0xFFFFFDF8), Color(0xFF7DB98A))
                 drawHeart(Offset(0f, -2.5f), 7f, Color(0xFFFF8E9E))
+            }
+            Glyph.CRAYON -> {
+                val l = Color(0xFFC75468)
+                drawPath(Path().apply { moveTo(-18f, 13f); cubicTo(-10f, 5f, -8f, 21f, 0f, 14f); cubicTo(6f, 9f, 9f, 19f, 18f, 13f) }, Color(0xFF8FD0F0), style = pen(4.6f))
+                rotate(38f, Offset.Zero) {
+                    ink(Path().apply { moveTo(-6.5f, 5f); lineTo(-3f, 14f); quadraticTo(0f, 17f, 3f, 14f); lineTo(6.5f, 5f); close() }, Color(0xFFFF8E9E), l)
+                    drawRoundRect(l, Offset(-8f, -21f), Size(16f, 28f), CornerRadius(4f)); drawRoundRect(Color(0xFFFF9FAE), Offset(-5f, -18f), Size(10f, 22f), CornerRadius(2f))
+                    drawRect(Color.White.copy(alpha = 0.8f), Offset(-5f, -12f), Size(10f, 10f))
+                }
+            }
+            Glyph.CAMERA -> {
+                val l = Color(0xFF7A6BB8)
+                drawRoundRect(l, Offset(-9f, -18f), Size(18f, 12f), CornerRadius(5f))
+                drawRoundRect(l, Offset(-20f, -12f), Size(40f, 29f), CornerRadius(9f)); drawRoundRect(Color(0xFFD9CEFA), Offset(-17f, -9f), Size(34f, 23f), CornerRadius(6.5f))
+                drawCircle(l, 9.6f, Offset(0f, 2.5f)); drawCircle(Color(0xFFBFE6F9), 6.4f, Offset(0f, 2.5f)); drawCircle(Color.White, 2.2f, Offset(-2.4f, 0f)); drawCircle(Color(0xFFFF8E9E), 2.4f, Offset(12f, -4f))
+            }
+            Glyph.PICTURE -> {
+                val l = Color(0xFF5F92B8)
+                drawRoundRect(l, Offset(-19f, -16f), Size(38f, 32f), CornerRadius(7f)); drawRoundRect(Color(0xFFCDEBFF), Offset(-16f, -13f), Size(32f, 26f), CornerRadius(4.5f))
+                drawCircle(Color(0xFFFFDD7D), 4.2f, Offset(8f, -5f))
+                drawPath(Path().apply { moveTo(-15f, 12f); lineTo(-6f, -3f); lineTo(1f, 6f); lineTo(6f, 1f); lineTo(15f, 12f); close() }, Color(0xFF7DB98A))
             }
             Glyph.CLOSET -> withTransform({ scale(0.68f, 0.72f, Offset.Zero) }) { ribbon(1f) }
             Glyph.DIARY -> {

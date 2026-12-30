@@ -772,3 +772,89 @@ ChatGPT 로그인을 기다리고 있어요	Menunggu login ChatGPT
 @tomorrow	besok (?:aku |saya )?(?:ada |mau )?(.{2,28}?)(?:[.!]|$)|(?:aku|saya) ada (.{2,28}?) besok
 @trip	jalan-jalan|liburan|wisata|piknik
 @whoami	siapa namaku|namaku siapa|siapa aku|namaku
+통통 튀는 아이	Si kecil yang melompat-lompat
+데굴데굴 구르는 아이	Si kecil yang berguling-guling
+흐느적 춤추는 아이	Si penari yang melambai
+꿈틀꿈틀 느긋한 아이	Si penggeliat yang santai
+후다닥 달리는 아이	Si kecil yang gesit
+통통이	Pantul
+폴짝이	Lompi
+데굴이	Guli
+동글이	Bulat
+살랑이	Semilir
+하늘이	Langit
+꼬물이	Geliat
+말랑이	Empuk
+쌩쌩이	Wusss
+번쩍이	Kilat
+그리기	Gambar
+그리기. 그린 그림이 살아나요	Gambar. Gambarmu akan hidup
+마법 스케치북	Buku sketsa ajaib
+그림 그리는 종이	Kertas gambar
+아무거나 그려 보세요.\n숨을 불어넣으면 살아나요!	Gambar apa saja.\nTiupkan napas dan dia akan hidup!
+그림은 이름을 지을 때 연결한 AI에게도 보여 줘요.	Untuk mencari nama, gambar juga diperlihatkan ke AI yang terhubung.
+가는 크레용	Krayon tipis
+보통 크레용	Krayon sedang
+굵은 크레용	Krayon tebal
+크레용 {0}번	Krayon {0}
+한 획 지우기	Urungkan goresan
+꾹 눌러 숨 불어넣기	Tahan untuk meniupkan napas
+후우우…	Fuuuuh…
+살아났어요!	Dia hidup!
+{0} 그림을 보며 이름을 생각하고 있어요…	{0} sedang melihat gambar dan memikirkan nama…
+{0}의 생각: {1}!	Kata {0}: {1}!
+집에 데려가기	Bawa pulang
+스케치북 친구들	Teman buku sketsa
+방으로 부르기	Panggil ke kamar
+쉬게 하기	Biarkan istirahat
+지우기	Hapus
+스케치북이 꽉 찼어요. 한 친구를 지우면 새로 그릴 수 있어요.	Buku sketsa sudah penuh. Hapus satu teman untuk menggambar yang baru.
+보호자의 그림에서 {0} 태어났다	{0} lahir dari sebuah gambar
+{0}? 우리 이제 친구야!	{0}? Sekarang kita teman!
+종이에서 나왔어! 나도 종이에서 왔나?	Dia keluar dari kertas! Aku juga dari kertas, ya?
+{0}! 내 머리 위에 앉아 볼래?	{0}! Mau duduk di kepalaku?
+{0}! 같이 놀자!	{0}! Ayo main!
+낑겨어어…!	Aku kejepiiit…!
+으브브브! 볼이 접혔어!	Bwbwbw! Pipiku terlipat!
+좁아! 근데 좀 아늑해!	Sempit! Tapi lumayan nyaman!
+푸하! 살았다!	Fiuh! Selamat!
+한 번 더 해 줘!	Sekali lagi!
+휴우, 책갈피가 되는 줄 알았어.	Fiuh, kukira aku jadi pembatas buku.
+꿈속 들여다보기	Intip mimpinya
+{0}의 꿈	Mimpi {0}
+손가락으로 이끌어 꿈 조각을 잡아 보세요	Tuntun dengan jari untuk menangkap kepingan mimpi
+살며시 나가기	Keluar pelan-pelan
+좋은 꿈이었어요	Mimpi yang indah
+깨어나면 {0}도 이 꿈을 기억할 거예요.	{0} akan ingat mimpi ini saat bangun.
+꿈 조각이 코인 {0}개로 바뀌었어요.	Kepingan mimpi berubah menjadi {0} koin.
+꿈속에서 너를 만났다	Aku bertemu kamu di mimpi
+나 네가 나오는 꿈 꿨어! 진짜야!	Aku mimpi ada kamu! Sungguh!
+{0} 산처럼 커졌어. 꼭대기부터 냠.	{0} sebesar gunung! Aku mulai dari puncak. Nyam.
+하늘에서 {0} 비가 내려. 입만 벌리면 돼.	Hujan {0} dari langit. Tinggal buka mulut.
+{0} 집채만큼 커졌어. 머리 위에 태워 준대!	{0} jadi sebesar rumah dan menggendongku di kepalanya!
+{0} 손을 잡고 구름을 건너는 중이야.	Aku dan {0} bergandengan menyeberangi awan.
+여기는 {0}… 그런데 바닥이 폭신폭신해.	Ini {0}… tapi tanahnya empuk sekali.
+{0} 저 멀리서 손을 흔들어.	{0} melambai dari kejauhan.
+별을 이으니까 {0} 이름이 떠올랐어.	Kusambung bintang-bintang, muncul nama {0}.
+별을 이으니까 하트가 됐어. 네 거야.	Kusambung bintang-bintang jadi hati. Itu untukmu.
+발밑이 없는데 하나도 안 무서워.	Tidak ada tanah di bawahku, tapi aku tidak takut.
+달을 톡 치니까 종소리가 나.	Kusentuh bulan, bunyinya seperti lonceng.
+구름을 한 입 먹었어. 하늘 맛이야.	Kugigit awan. Rasanya seperti langit.
+내 꼬리가 혜성이 됐어!	Ekorku jadi komet!
+사진 보여 주기	Perlihatkan foto
+사진 찍기	Ambil foto
+사진 고르기	Pilih foto
+사진은 {0}에게 한 번 보내고, 몽글에는 저장하지 않아요. 다른 사람이 나온 사진은 조심해 주세요.	Foto dikirim sekali ke {0} dan tidak disimpan di Mongle. Hati-hati dengan foto orang lain.
+사진은 이 폰에서 색깔만 봐요. AI를 연결하면 무엇이 찍혔는지도 알아봐요.	Di ponsel ini aku hanya melihat warnanya. Hubungkan AI agar peliharaanmu tahu isi fotonya.
+이것 봐!	Lihat ini!
+펫에게 보여 준 사진	Foto yang diperlihatkan
+보호자가 보여 준 사진을 봤다	Aku melihat foto yang kamu tunjukkan
+카메라 앱을 열 수 없어요.	Tidak bisa membuka aplikasi kamera.
+깜깜하다! 여기 별 숨어 있지 {0}?	Gelap sekali! Ada bintang sembunyi di sini, kan? {0}!
+하얗고 폭신해 보여. 구름이야?	Putih dan empuk. Itu awan?
+우와, 딸기색이다! 먹어도 돼 {0}?	Wah, merah stroberi! Boleh dimakan? {0}!
+노릇노릇해! 햇볕 냄새가 날 것 같아.	Keemasan! Pasti baunya seperti matahari.
+초록초록하다! 저기서 데굴데굴 구르고 싶어 {0}.	Hijau sekali! Aku mau berguling di sana. {0}!
+파랗다! 하늘이야, 바다야?	Biru! Itu langit atau laut?
+{0} 꾹 눌러 보세요	Coba tahan {0}
+누르고 있으면 메뉴가 열려요	Terus tahan dan menu akan terbuka

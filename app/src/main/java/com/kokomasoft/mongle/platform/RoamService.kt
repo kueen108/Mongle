@@ -59,6 +59,7 @@ import com.kokomasoft.mongle.core.Lang
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.core.tr
+import com.kokomasoft.mongle.ui.Pal
 import com.kokomasoft.mongle.ui.Roam
 import com.kokomasoft.mongle.ui.Sfx
 import com.kokomasoft.mongle.ui.Spot
@@ -87,6 +88,7 @@ class RoamService : Service(), Roam.Host {
     private lateinit var stage: Pane
     private lateinit var toy: Pane
     private lateinit var body: Pane
+    private lateinit var pal: Pane
     private lateinit var ruler: Pane
     private var added = false
 
@@ -149,14 +151,16 @@ class RoamService : Service(), Roam.Host {
         stage = Pane(ui, LayoutParams.MATCH_PARENT) { drawStageLayer(r, text, fonts.getOrPut(Words.lang) { FontFamily(Font(fontFile(Words.lang))) }) }
         toy = Pane(ui, 1) { drawToy(r) }
         body = Pane(ui, (Roam.BODY * density).roundToInt()) { drawRoamer(r) }
+        pal = Pane(ui, (Pal.BOX * density).roundToInt()) { r.pal?.draw(this) }
         ruler = Pane(ui, 1) {}
         measure()
+        r.pal?.let { pal.contentDescription = it.sprite.buddy.name }
         r.enter(ask?.from?.let { Spot(it.x / density, it.y / density, it.unit / density) })
         body.contentDescription = tr("{0}. 톡 치면 대답하고, 길게 누르면 메뉴가 열려요.", state.name)
         touches(r)
         rule()
         place()
-        for (p in listOf(ruler, stage, toy, body)) windows.addView(p, p.at)
+        for (p in listOf(ruler, stage, toy, body, pal)) windows.addView(p, p.at)
         added = true
         onOut = ask?.out
         listen()
@@ -202,6 +206,8 @@ class RoamService : Service(), Roam.Host {
         val half = Roam.BODY / 2
         fun px(v: Float) = (v * density).roundToInt()
         body.put(px(r.x - half), px(r.y - half), px(Roam.BODY), touch = !r.drawing, shown = shown && !r.bodyHidden)
+        val p = r.pal
+        if (p != null && !r.palHidden) pal.put(px(p.x - Pal.BOX / 2), px(p.y - Pal.BOX / 2), px(Pal.BOX), touch = !r.stageTouch, shown = shown) else if (pal.visibility == View.VISIBLE) pal.put(touch = false, shown = false)
         val t = r.toy
         if (t != null) { val m = t.r * 1.5f; toy.put(px(t.x - m), px(t.y - m), px(m * 2), touch = !r.stageTouch, shown = shown) } else if (toy.visibility == View.VISIBLE) toy.put(touch = false, shown = false)
         stage.put(touch = r.stageTouch, shown = shown && r.stageShown)
@@ -345,6 +351,17 @@ class RoamService : Service(), Roam.Host {
             }
             true
         }
+        var palMoved = false
+        pal.setOnTouchListener { _, e ->
+            val x = e.rawX / density; val y = e.rawY / density
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = x; downY = y; palMoved = false }
+                MotionEvent.ACTION_MOVE -> { if (hypot(x - downX, y - downY) > slop) palMoved = true; if (palMoved) r.palDrag(x, y) }
+                MotionEvent.ACTION_UP -> if (palMoved) r.palRelease() else r.palTap()
+                MotionEvent.ACTION_CANCEL -> r.palRelease()
+            }
+            true
+        }
         stage.setOnTouchListener { _, e ->
             val x = e.rawX / density; val y = e.rawY / density
             when (e.actionMasked) {
@@ -452,7 +469,7 @@ class RoamService : Service(), Roam.Host {
         feelTilt(false)
         displays.unregisterDisplayListener(refit)
         unregisterReceiver(events)
-        for (p in listOf(ruler, stage, toy, body)) windows.removeViewImmediate(p)
+        for (p in listOf(ruler, stage, toy, body, pal)) windows.removeViewImmediate(p)
         added = false
         sounds.release()
     }

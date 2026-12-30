@@ -15,6 +15,7 @@ import kotlinx.serialization.json.putJsonObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Base64
 
 data class GptModel(val slug: String, val name: String)
 
@@ -54,7 +55,7 @@ class ChatGptBrain(
         fun body(quick: Boolean) = buildJsonObject {
             put("model", slug)
             put("instructions", "$system\n\n# 답의 모양\n아래 모양의 JSON 객체 하나만, 적힌 순서대로 쓴다. 코드 블록이나 다른 글은 붙이지 않는다.\n${shape.words}")
-            putJsonArray("input") { talk.forEach { add(message(if (it.fromPet) "assistant" else "user", it.text)) } }
+            putJsonArray("input") { talk.forEach { add(message(it)) } }
             put("store", false)
             put("stream", true)
             // 짧은 대화에 오래 고민하면 살아 있는 느낌이 사라진다.
@@ -164,9 +165,13 @@ class ChatGptBrain(
     private companion object {
         val BUSY get() = BrainException(tr("ChatGPT 서버가 바빠요. 잠시 뒤에 다시 불러 주세요."), passing = true)
 
-        fun message(role: String, text: String) = buildJsonObject {
-            put("role", role)
-            put("content", text)
+        fun message(t: Turn) = buildJsonObject {
+            put("role", if (t.fromPet) "assistant" else "user")
+            if (t.image == null) put("content", t.text)
+            else putJsonArray("content") {
+                add(buildJsonObject { put("type", "input_text"); put("text", t.text) })
+                add(buildJsonObject { put("type", "input_image"); put("image_url", "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(t.image)) })
+            }
         }
 
         /** 생각의 깊이를 고를 수 없는 모델. 앱이 켜져 있는 동안 기억한다. */

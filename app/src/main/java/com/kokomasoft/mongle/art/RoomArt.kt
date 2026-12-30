@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -78,13 +79,62 @@ enum class Season { SPRING, SUMMER, AUTUMN, WINTER;
     companion object { fun of(month: Int) = when (month) { in 3..5 -> SPRING; in 6..8 -> SUMMER; in 9..11 -> AUTUMN; else -> WINTER } }
 }
 
+/** 방을 깊이에 따라 나눈 겹. 폰을 기울이면 겹마다 다르게 밀려 입체로 보인다. */
+enum class RoomLayer {
+    WALL, VIEW, WINDOW, SHELF, FLOOR, LEFT, RIGHT, RUG;
+}
+
 fun DrawScope.drawRoom(theme: RoomTheme, phase: DayPhase, dark: Boolean, season: Season = Season.SUMMER) {
+    for (l in RoomLayer.entries) drawRoom(l, theme, phase, dark, season)
+    if (phase == DayPhase.SUNSET) drawRect(Color(0x14FF7A3C), size = size)
+}
+
+/** [peek]는 창밖 풍경이 벽보다 더 밀리는 만큼, [spill]은 펼친 폰에서 벽과 바닥이 양옆으로 더 이어지는 너비. */
+fun DrawScope.drawRoom(layer: RoomLayer, theme: RoomTheme, phase: DayPhase, dark: Boolean, season: Season, peek: Offset = Offset.Zero, spill: Float = 0f) {
     val c = roomColors(theme)
     val w = size.width
     val h = size.height
     val u = w / 400f
     val floor = h * FLOOR_AT
+    when (layer) {
+        RoomLayer.WALL -> inset(-spill, 0f, -spill, 0f) {
+            val all = size.width
+            wallpaper(theme, c, u, floor); drawRect(c.board, Offset(0f, floor - 13f * u), Size(all, 13f * u)); drawRect(c.plank.copy(alpha = 0.55f), Offset(0f, floor - 1f * u), Size(all, 2.5f * u))
+        }
+        RoomLayer.FLOOR -> { inset(-spill, 0f, -spill, 0f) { planks(c, u, floor) }; if (!dark) sunbeam(u, floor, phase) }
+        else -> withTransform({ scale(u, u, Offset.Zero) }) {
+            val f = floor / u
+            val rugY = h / u * STAND_AT - 4f
+            when (layer) {
+                RoomLayer.VIEW -> drawView(Offset(130f, f - 268f), phase, season, peek)
+                RoomLayer.WINDOW -> drawWindow(Offset(130f, f - 268f), c)
+                RoomLayer.SHELF -> drawShelf(Offset(314f, f - 160f), c)
+                RoomLayer.LEFT -> drawPottedPlant(Offset(45f, f + 34f))
+                RoomLayer.RIGHT -> drawLamp(Offset(356f, f + 26f), c, lit = phase == DayPhase.NIGHT && !dark)
+                else -> { drawRug(Offset(200f, rugY), c); drawToys(Offset(104f, rugY + 66f), Offset(300f, rugY + 68f)) }
+            }
+        }
+    }
+}
 
+/** 창문 모양 그대로 바닥에 누운 빛. */
+private fun DrawScope.sunbeam(u: Float, floor: Float, phase: DayPhase) {
+    val (light, slant) = when (phase) {
+        DayPhase.MORNING -> Color(0xFFFFF3C4).copy(alpha = 0.55f) to 70f
+        DayPhase.DAY -> Color(0xFFFFF8DC).copy(alpha = 0.50f) to 36f
+        DayPhase.SUNSET -> Color(0xFFFFC08A).copy(alpha = 0.42f) to 104f
+        DayPhase.NIGHT -> Color(0xFFBFD0FF).copy(alpha = 0.20f) to 44f
+    }
+    for (k in 0..1) for (j in 0..1) {
+        val x = 58f + k * 76f
+        val a = 14f + j * 46f; val b = a + 40f
+        fun at(px: Float, py: Float) = Offset((px + slant * py / 100f + (px - 130f) * py / 260f) * u, floor + py * u)
+        drawPath(Path().apply { val p = listOf(at(x, a), at(x + 68f, a), at(x + 68f, b), at(x, b)); moveTo(p[0].x, p[0].y); p.drop(1).forEach { lineTo(it.x, it.y) }; close() }, light)
+    }
+}
+
+private fun DrawScope.wallpaper(theme: RoomTheme, c: RoomColors, u: Float, floor: Float) {
+    val w = size.width
     drawRect(Brush.verticalGradient(listOf(c.wallTop, c.wallBottom), 0f, floor), size = Size(w, floor))
     // 벽지 무늬
     var row = 0
@@ -110,6 +160,11 @@ fun DrawScope.drawRoom(theme: RoomTheme, phase: DayPhase, dark: Boolean, season:
         row++
     }
 
+}
+
+private fun DrawScope.planks(c: RoomColors, u: Float, floor: Float) {
+    val w = size.width
+    val h = size.height
     drawRect(Brush.verticalGradient(listOf(c.floorTop, c.floorBottom), floor, h), Offset(0f, floor), Size(w, h - floor))
     for (i in 1..5) {
         val t = i / 5f
@@ -121,26 +176,15 @@ fun DrawScope.drawRoom(theme: RoomTheme, phase: DayPhase, dark: Boolean, season:
             drawLine(c.plank.copy(alpha = 0.45f), Offset(px, prev), Offset(px + (px - w / 2) * 0.05f, py), 2f * u)
         }
     }
-    drawRect(c.board, Offset(0f, floor - 13f * u), Size(w, 13f * u))
-    drawRect(c.plank.copy(alpha = 0.55f), Offset(0f, floor - 1f * u), Size(w, 2.5f * u))
-
-    withTransform({ scale(u, u, Offset.Zero) }) {
-        val f = floor / u
-        drawWindow(Offset(130f, f - 268f), c, phase, season)
-        drawShelf(Offset(314f, f - 160f), c)
-        drawPottedPlant(Offset(45f, f + 34f))
-        drawLamp(Offset(356f, f + 26f), c, lit = phase == DayPhase.NIGHT && !dark)
-        val rugY = h / u * STAND_AT - 4f
-        drawRug(Offset(200f, rugY), c)
-        drawToys(Offset(104f, rugY + 66f), Offset(300f, rugY + 68f))
-    }
-    if (phase == DayPhase.SUNSET) drawRect(Color(0x14FF7A3C), size = size)
 }
 
 private fun outlined(w: Float) = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)
 
-private fun DrawScope.drawWindow(o: Offset, c: RoomColors, phase: DayPhase, season: Season) = translate(o.x - 78f, o.y) {
-    val glass = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, 156f, 178f, CornerRadius(76f), CornerRadius(76f), CornerRadius(12f), CornerRadius(12f))) }
+private fun windowGlass() = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, 156f, 178f, CornerRadius(76f), CornerRadius(76f), CornerRadius(12f), CornerRadius(12f))) }
+
+/** 창밖 풍경. 멀리 있는 것일수록 많이 밀린다. */
+private fun DrawScope.drawView(o: Offset, phase: DayPhase, season: Season, peek: Offset) = translate(o.x - 78f, o.y) {
+    val glass = windowGlass()
     val sky = when (phase) {
         DayPhase.MORNING -> listOf(Color(0xFFBFE6FF), Color(0xFFFFF3D6))
         DayPhase.DAY -> listOf(Color(0xFF9BD8FF), Color(0xFFDDF3FF))
@@ -149,7 +193,7 @@ private fun DrawScope.drawWindow(o: Offset, c: RoomColors, phase: DayPhase, seas
     }
     clipPath(glass) {
         drawRect(Brush.verticalGradient(sky, 0f, 178f), size = Size(156f, 178f))
-        when (phase) {
+        translate(peek.x, peek.y) { when (phase) {
             DayPhase.NIGHT -> {
                 drawCircle(Color(0x33FFF4C4), 30f, Offset(112f, 52f))
                 drawCircle(Color(0xFFFFF1B8), 19f, Offset(112f, 52f))
@@ -164,10 +208,10 @@ private fun DrawScope.drawWindow(o: Offset, c: RoomColors, phase: DayPhase, seas
                 drawCircle(Color(0x55FFF6C8), 32f, Offset(116f, 48f))
                 drawCircle(Color(0xFFFFE68A), 20f, Offset(116f, 48f))
             }
-        }
+        } }
         val cloud = if (phase == DayPhase.NIGHT) Color(0x55FFFFFF) else Color(0xEEFFFFFF)
-        cloud(Offset(46f, 70f), 1f, cloud)
-        cloud(Offset(106f, 100f), 0.68f, cloud)
+        cloud(Offset(46f + peek.x * 0.75f, 70f + peek.y * 0.75f), 1f, cloud)
+        cloud(Offset(106f + peek.x * 0.6f, 100f + peek.y * 0.6f), 0.68f, cloud)
         val night = phase == DayPhase.NIGHT
         val (hill, hill2) = when (season) {
             Season.SPRING -> if (night) Color(0xFF8A7BAA) to Color(0xFF66699A) else Color(0xFFFFCBDA) to Color(0xFFA9DFA4)
@@ -175,8 +219,8 @@ private fun DrawScope.drawWindow(o: Offset, c: RoomColors, phase: DayPhase, seas
             Season.AUTUMN -> if (night) Color(0xFF7F6B8E) to Color(0xFF695C86) else Color(0xFFFFC98A) to Color(0xFFF0A46A)
             Season.WINTER -> if (night) Color(0xFFB9C4EA) to Color(0xFFA3B0DE) else Color(0xFFFFFFFF) to Color(0xFFE6F1FA)
         }
-        drawOval(hill, Offset(-40f, 128f), Size(140f, 90f))
-        drawOval(hill2, Offset(58f, 138f), Size(140f, 90f))
+        drawOval(hill, Offset(-40f + peek.x * 0.45f, 128f + peek.y * 0.3f), Size(140f, 90f))
+        drawOval(hill2, Offset(58f + peek.x * 0.25f, 138f + peek.y * 0.2f), Size(140f, 90f))
         if (season != Season.SUMMER) for (i in 0 until 16) {
             val p = Offset((i * 47 % 150) + 4f, (i * 71 % 150) + 8f)
             when (season) {
@@ -186,6 +230,10 @@ private fun DrawScope.drawWindow(o: Offset, c: RoomColors, phase: DayPhase, seas
             }
         }
     }
+}
+
+private fun DrawScope.drawWindow(o: Offset, c: RoomColors) = translate(o.x - 78f, o.y) {
+    val glass = windowGlass()
     drawPath(glass, c.woodLine, style = Stroke(15f))
     drawPath(glass, c.board, style = Stroke(10f))
     drawLine(c.woodLine, Offset(78f, 5f), Offset(78f, 173f), 10f)
@@ -329,9 +377,9 @@ fun heartPath(o: Offset, r: Float) = Path().apply {
 fun DrawScope.drawHeart(o: Offset, r: Float, c: Color) = drawPath(heartPath(o, r), c)
 
 /** 불 끈 방의 푸른 어둠. 펫 위에도 덮인다. */
-fun DrawScope.drawNightVeil(amount: Float) {
+fun DrawScope.drawNightVeil(amount: Float, spill: Float = 0f) {
     if (amount <= 0.01f) return
-    drawRect(Color(0xFF333A78).copy(alpha = 0.40f * amount), size = size)
+    drawRect(Color(0xFF333A78).copy(alpha = 0.40f * amount), Offset(-spill, 0f), Size(size.width + spill * 2, size.height))
     val o = Offset(size.width * 0.5f, size.height * STAND_AT - size.width * 0.16f)
     drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE7B0).copy(alpha = 0.20f * amount), Color.Transparent), o, size.width * 0.55f), size.width * 0.55f, o)
 }

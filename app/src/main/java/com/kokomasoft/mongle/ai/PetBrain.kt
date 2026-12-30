@@ -3,6 +3,7 @@ package com.kokomasoft.mongle.ai
 import com.kokomasoft.mongle.core.Act
 import com.kokomasoft.mongle.core.ChatLine
 import com.kokomasoft.mongle.core.Deed
+import com.kokomasoft.mongle.core.Dream
 import com.kokomasoft.mongle.core.Lines
 import com.kokomasoft.mongle.core.Mood
 import com.kokomasoft.mongle.core.PetState
@@ -32,6 +33,9 @@ data class PetReply(
 /** 앱을 열었을 때 건네는 말과, 그 뒤로 쓸 혼잣말. */
 class Waking(val hello: PetReply, val lines: Lines)
 
+/** 그림을 보고 떠올린 이름. [what]은 무엇을 그린 것으로 보였는지. */
+data class Christening(val name: String, val what: String? = null)
+
 /** 화면에 그대로 보여 줄 수 있는 오류. [passing]이면 잠시 뒤에 나아질 수 있다. */
 class BrainException(val userMessage: String, cause: Throwable? = null, val passing: Boolean = false, val limit: Boolean = false) : Exception(userMessage, cause)
 
@@ -52,10 +56,23 @@ abstract class Thinker : PetBrain {
     /** [partial]은 지금까지 온 글 전체를 받는다. */
     protected abstract suspend fun ask(system: String, talk: List<Turn>, shape: Shape, partial: (String) -> Unit = {}): JsonObject
 
-    override suspend fun reply(state: PetState, heard: String, now: Long, first: (PetReply) -> Unit): PetReply {
+    override suspend fun reply(state: PetState, heard: String, now: Long, first: (PetReply) -> Unit) = answer(state, heard, null, now, first)
+
+    /** 보호자가 보여 준 사진 [jpeg]를 보고 답한다. */
+    suspend fun see(state: PetState, heard: String, jpeg: ByteArray, now: Long, first: (PetReply) -> Unit = {}) = answer(state, heard, jpeg, now, first)
+
+    /** 보호자의 그림에서 살아난 친구에게 이름을 지어 준다. */
+    suspend fun christen(state: PetState, jpeg: ByteArray): Christening =
+        PetPrompt.toName(ask(PetPrompt.persona(state), listOf(Turn(false, PetPrompt.nameAsk(state), jpeg)), Shape.NAME))
+
+    /** [draft]의 장면은 그대로 두고 말만 이 펫답게 다시 쓴다. */
+    suspend fun dream(state: PetState, draft: Dream, now: Long): Dream =
+        PetPrompt.toDream(ask(PetPrompt.persona(state), listOf(Turn(false, PetPrompt.dreamAsk(state, draft, now))), Shape.DREAM), draft)
+
+    private suspend fun answer(state: PetState, heard: String, jpeg: ByteArray?, now: Long, first: (PetReply) -> Unit): PetReply {
         var shown = 0
         val json = steady({ shown == 0 }) {
-            ask(PetPrompt.persona(state), PetPrompt.history(state, now) + Turn(false, PetPrompt.heard(state, heard, now)), Shape.REPLY) { text ->
+            ask(PetPrompt.persona(state), PetPrompt.history(state, now) + Turn(false, if (jpeg == null) PetPrompt.heard(state, heard, now) else PetPrompt.shown(state, heard, now), jpeg), Shape.REPLY) { text ->
                 val says = PetPrompt.saysIn(text)
                 while (shown < minOf(says.size, PetPrompt.MOST_SAYS)) first(PetPrompt.early(text, says[shown++]))
             }
@@ -88,4 +105,4 @@ abstract class Thinker : PetBrain {
 }
 
 /** 주고받은 말 하나. */
-class Turn(val fromPet: Boolean, val text: String)
+class Turn(val fromPet: Boolean, val text: String, /** 함께 보여 주는 JPEG. */ val image: ByteArray? = null)

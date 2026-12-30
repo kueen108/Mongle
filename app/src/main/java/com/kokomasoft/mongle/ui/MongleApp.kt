@@ -1,5 +1,6 @@
 package com.kokomasoft.mongle.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.draw.drawBehind
@@ -29,12 +31,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import com.kokomasoft.mongle.core.tr
+
+/** 펼친 폰이나 태블릿에서 폰 비율 화면의 양옆에 남는 너비. 방과 하늘은 여기까지 이어 그린다. */
+internal val LocalSpill = compositionLocalOf { 0.dp }
 
 @Composable
 fun MongleApp(m: GameModel, font: FontFamily, insets: PaddingValues, ime: Dp, running: Boolean = true) {
@@ -50,27 +56,33 @@ fun MongleApp(m: GameModel, font: FontFamily, insets: PaddingValues, ime: Dp, ru
                 drawRect(Brush.verticalGradient(listOf(room.floorTop, room.floorBottom), f, size.height), Offset(0f, f))
                 val board = 13f * minOf(size.width, size.height * 0.62f) / 400f
                 drawRect(room.board, Offset(0f, f - board), Size(size.width, board))
-                drawRect(Tone.Ink.copy(alpha = veil))
             },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.fillMaxHeight().widthIn(max = maxHeight * 0.62f).clipToBounds()) {
-                val pet = m.pet
-                val grown = m.grewTo
-                val card = m.postcard
+            val pet = m.pet
+            val grown = m.grewTo
+            val card = m.postcard
+            val spill = ((maxWidth - maxHeight * 0.62f) / 2).coerceAtLeast(0.dp)
+            // 방과 스케치북과 꿈은 화면 끝까지 스스로 채운다.
+            val open = pet != null && !m.hatching && (m.sketching || m.dreaming != null || m.playing == null && card == null && grown == null)
+            CompositionLocalProvider(LocalSpill provides spill) { Box(Modifier.fillMaxHeight().widthIn(max = maxHeight * 0.62f).then(if (open) Modifier else Modifier.clipToBounds())) {
                 when {
                     !m.loaded -> Unit
                     pet == null || m.hatching -> OnboardScreen(m, insets, ime, running = running)
+                    m.sketching -> SketchScreen(m, pet, insets, ime, running)
+                    m.dreaming != null -> key(m.dreaming!!.day) { DreamScreen(m, pet, m.dreaming!!, insets, running) }
                     m.playing != null -> key(m.playing, pet.bests) { GameScreen(m, pet, m.playing!!, insets, running) }
                     card != null -> PostcardScreen(card, m::closePostcard, { m.share(card) }, insets)
                     grown != null -> GrowthScreen(pet, grown, m::closeGrowth, { m.share() }, running)
                     else -> {
                         HomeScreen(m, pet, insets, ime, running)
+                        // 판 뒤의 그늘을 양옆에도 드리운다.
+                        if (spill > 0.dp) Canvas(Modifier.fillMaxSize()) { val s = Size(spill.toPx(), size.height); for (x in listOf(-s.width, size.width)) drawRect(Tone.Ink.copy(alpha = veil), Offset(x, 0f), s) }
                         PanelHost(m, pet, insets, ime)
                         if (m.welcome) PlanWelcome(m)
                     }
                 }
-            }
+            } }
         }
     }
 }

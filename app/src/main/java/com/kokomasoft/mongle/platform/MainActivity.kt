@@ -15,6 +15,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
@@ -51,6 +52,11 @@ class MainActivity : ComponentActivity() {
     private val place = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(chosen) }
     private val file = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(chosen) }
 
+    private var snapped: (Uri?) -> Unit = {}
+    private var target: Uri? = null
+    private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok -> snapped(target.takeIf { ok }) }
+    private val gallery = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { snapped(it) }
+
     private fun pick(show: () -> Unit) = try { show() } catch (e: ActivityNotFoundException) { Toast.makeText(this, tr("파일을 고르는 앱이 없어요."), Toast.LENGTH_SHORT).show() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,13 +84,18 @@ class MainActivity : ComponentActivity() {
         vm.device.sendTo = { startActivity(it) }
         vm.device.pickPlace = { name, then -> chosen = then; pick { place.launch(name) } }
         vm.device.pickFile = { then -> chosen = then; pick { file.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) } }
+        vm.device.takePhoto = { uri, then ->
+            snapped = then; target = uri
+            try { camera.launch(uri) } catch (e: ActivityNotFoundException) { Toast.makeText(this, tr("카메라 앱을 열 수 없어요."), Toast.LENGTH_SHORT).show(); then(null) }
+        }
+        vm.device.pickPhoto = { then -> snapped = then; pick { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
         if (savedInstanceState == null) vm.device.sendLeftReports()
         vm.device.stepAside = { moveTaskToBack(true) }
         vm.device.redraw = ::recreate
         val font = FontFamily(Font(fontFile(Words.lang)))
         setContent {
             val m = vm.game
-            val busy = m.welcome || m.panel != null || m.playing != null || m.postcard != null || m.hatching || m.foam != null || m.grewTo != null
+            val busy = m.welcome || m.sketching || m.dreaming != null || m.panel != null || m.playing != null || m.postcard != null || m.hatching || m.foam != null || m.grewTo != null
             BackHandler(busy) { m.back() }
             MongleApp(m, font, WindowInsets.systemBars.asPaddingValues(), WindowInsets.ime.asPaddingValues().calculateBottomPadding())
         }
@@ -109,6 +120,8 @@ class MainActivity : ComponentActivity() {
         vm.device.redraw = {}
         vm.device.pickPlace = { _, _ -> }
         vm.device.pickFile = {}
+        vm.device.takePhoto = { _, done -> done(null) }
+        vm.device.pickPhoto = { it(null) }
         super.onDestroy()
     }
 }
