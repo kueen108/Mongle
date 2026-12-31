@@ -1,8 +1,8 @@
 # 몽글
 
-> **Mongle** is a free, open-source AI virtual pet for Android, written in Kotlin and Jetpack Compose. Everything on screen is drawn in code. Players may connect their own ChatGPT plan (Sign in with ChatGPT) or a Claude API key; it also works fully offline. There is no server, no ads and no payment. Licensed under GPL-3.0.
+> **Mongle** is a free, open-source AI virtual pet for Android, iPhone and iPad, written in Kotlin and Compose. Everything on screen is drawn in code. Players may connect their own ChatGPT plan (Sign in with ChatGPT) or a Claude API key; it also works fully offline. There is no server, no ads and no payment. Licensed under GPL-3.0.
 
-말랑한 2D 펫을 키우는 AI 펫 Android 앱. Kotlin과 Jetpack Compose로 만들었고, 캐릭터와 방, 아이콘까지 이미지 파일 없이 전부 `Canvas` 코드로 그린다(앱 아이콘 PNG만 예외이며 같은 코드로 뽑았다).
+말랑한 2D 펫을 키우는 AI 펫 앱. Android, iPhone, iPad에서 돈다. Kotlin과 Compose로 만들었고, 캐릭터와 방, 아이콘까지 이미지 파일 없이 전부 `Canvas` 코드로 그린다(앱 아이콘 PNG만 예외이며 같은 코드로 뽑았다).
 
 ## 실행
 
@@ -19,6 +19,23 @@ Android Studio로 열거나 `./gradlew installRelease`. 폰에서는 debug보다
 | `platform` | 저장, 키 보관, 효과음과 배경 음악 합성, 알림, 위젯(`PetWidget`), 홈 화면 마실(`RoamService`), 공유(`SharePicture`), 센서(`Motion`), 사진 읽기(`Snap`), `MainActivity` |
 
 `core`, `art`, `ui`, `ai`는 Android API를 직접 쓰지 않는다.
+
+## iPhone과 iPad
+
+`ios/`는 따로 도는 Gradle 빌드(Kotlin Multiplatform, Compose Multiplatform)다. `app/`의 `core`, `art`, `ai`, `ui`를 복사하지 않고 그대로 읽어 `MongleKit` 프레임워크로 묶는다. 기기마다 다른 호출은 `port` 패키지에 Android용과 iOS용 파일이 하나씩 있다.
+
+```mermaid
+flowchart LR
+  shared["app/의 core · art · ai · ui"] --> android["platform (Android)"]
+  shared --> kit["ios/src: port · platform"]
+  kit --> app["ios/App (Swift)"]
+  kit -- "App Group의 glance.json과 그림" --> widget["ios/Widget: 위젯, 라이브 액티비티"]
+```
+
+- 실행: `ios/make.sh`를 돌리면 `ios/Mongle.xcodeproj`가 생긴다(xcodegen 필요). 그다음은 Xcode에서 연다. iOS 17부터.
+- 테스트: `./gradlew -p ios iosSimulatorArm64Test`. `app/`의 규칙 테스트도 함께 돈다.
+- 마실: iOS는 다른 앱 위에 그릴 수 없어 앱 안의 마당(`Yard.kt`)에서 논다. 앱을 나가면 라이브 액티비티가 이어받는다.
+- App Store에 넣을 글은 `fastlane/metadata/ios/`, 답은 `docs/app-store.md`에 있다.
 
 ## 언어
 

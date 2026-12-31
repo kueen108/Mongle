@@ -1,0 +1,20 @@
+Este es Mongle, una mascota pequeñita que se hunde suavemente bajo tu dedo.
+
+Nace de un huevo y crece hasta tener una de 16 formas, según cómo la cuides. La que recibe muchos mimos no crece igual que la que juega sin parar.
+
+• Dibujos vivos: dibuja lo que quieras y mantén pulsado. Le salen ojos y patas, salta del papel y se queda a vivir.
+• Sueños: entra en el sueño de tu mascota dormida.
+• Paseo: sale a jugar al jardín. Lánzala y se pega a la pared o rebota. El tobogán o la pelota que dibujes con cera se hacen reales. Si sales de la app, te espera en la Dynamic Island y en la pantalla de bloqueo.
+• Charla: háblale y te contesta. Recuerda lo que te gusta y lo que tienes pendiente.
+• Viajes: prepárale la comida y vuelve con postales y recuerdos.
+• Minijuegos: atrapar bocados, saltar nubes y encontrar parejas.
+• Vestuario: gorros, gafas, collares y habitaciones para cambiar.
+• Aldea: las mascotas adultas viven en la aldea y vienen de visita.
+• Widget: mira cómo se siente sin abrir la app.
+
+¿Un día ocupado? Descansa. Tu mascota no se va ni se muere nunca, y no hay anuncios.
+
+Charla con IA
+La charla básica y todos los juegos funcionan sin conectar nada. Si conectas tu propia cuenta de ChatGPT Plus o Pro, o una clave API de Claude, tu mascota piensa sus propias respuestas. Entonces las charlas, los recuerdos y las fotos que le enseñes se envían a esa empresa y el uso se descuenta de tu cuenta. Conectar ChatGPT es para mayores de 14 años. La IA puede equivocarse, y puedes denunciar una respuesta rara dentro de la app.
+
+Mongle es de código abierto (GPL-3.0) y está en 16 idiomas. No está afiliada a OpenAI ni a Anthropic.

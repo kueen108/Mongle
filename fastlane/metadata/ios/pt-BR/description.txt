@@ -1,0 +1,20 @@
+Este é o Mongle, um bichinho bem fofo que afunda de leve quando você faz carinho.
+
+Ele nasce de um ovo e cresce até uma de 16 formas, conforme o seu jeito de cuidar. O que ganha muito carinho cresce diferente do que adora brincar.
+
+• Desenhos vivos: desenhe o que quiser e segure. Nascem olhos e pernas, ele pula do papel e vem morar com vocês.
+• Sonhos: entre no sonho do pet enquanto ele dorme.
+• Passeio: ele sai para brincar no quintal. Jogue e ele gruda na parede ou quica. O escorregador ou a bola que você desenha com giz vira de verdade. Ao sair do app, ele espera por você na Dynamic Island e na Tela Bloqueada.
+• Papo: fale com ele e ele responde, lembrando do que você gosta e do que tem marcado.
+• Viagens: prepare a marmita e ele volta com cartões e lembrancinhas.
+• Minijogos: pegar lanches, pular nas nuvens e achar pares.
+• Roupas: chapéus, óculos, colares e quartos para trocar.
+• Vila: os bichinhos adultos moram na vila e vêm visitar.
+• Widget: veja o humor dele sem abrir o app.
+
+Dia corrido? Pode descansar. O bichinho não vai embora nem morre, e não há anúncios.
+
+Papo com IA
+A conversa básica e todas as brincadeiras funcionam sem conectar nada. Se você conectar sua conta do ChatGPT Plus ou Pro, ou uma chave de API do Claude, o bichinho pensa nas próprias respostas. Nesse caso, conversas, lembranças e fotos mostradas são enviadas para essa empresa e o uso é descontado da sua conta. Conectar o ChatGPT é para maiores de 14 anos. A IA pode errar, e você pode denunciar uma resposta estranha dentro do app.
+
+O Mongle tem código aberto (GPL-3.0) e está em 16 idiomas. Não é afiliado à OpenAI nem à Anthropic.
