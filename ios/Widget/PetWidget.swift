@@ -134,7 +134,7 @@ struct OutActivity: Widget {
                 DynamicIslandExpandedRegion(.center) { Text(context.state.line).font(.system(size: 16, weight: .bold, design: .rounded)).lineLimit(2).minimumScaleFactor(0.7) }
                 DynamicIslandExpandedRegion(.bottom) { Buttons(context: context).padding(.top, 4) }
             } compactLeading: {
-                Face(glad: context.state.glad, side: 26)
+                Face(glad: context.state.glad, side: 28)
             } compactTrailing: {
                 Image(systemName: context.state.loves > 0 ? "heart.fill" : "leaf.fill").foregroundStyle(context.state.loves > 0 ? Color.berry : Color(hex: 0x9AD699))
             } minimal: {

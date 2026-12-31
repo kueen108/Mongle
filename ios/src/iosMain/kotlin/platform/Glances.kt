@@ -52,7 +52,7 @@ object Glances {
         val made = HashMap<Any, String>()
         val pages = ArrayList<Page>()
         fun page(at: Long, line: String, look: Any, wall: List<Int>, draw: DrawScope.() -> Unit) {
-            val image = made.getOrPut(look) { "page_${made.size}.png".also { Files.write("$dir/$it", picture(480, 420, draw).png()) } }
+            val image = made.getOrPut(look) { "page_${made.size}.png".also { Files.write("$dir/$it", picture(480, 440, draw).png()) } }
             if (pages.lastOrNull()?.let { it.line == line && it.image == image } != true) pages += Page(at, line, image, wall)
         }
         if (p == null) page(now, tr("알이 기다리고 있어요"), "egg", wall(RoomTheme.PEACH)) { drawEgg(Species.CAT, Offset(240f, 396f), 2.6f) }
@@ -72,13 +72,13 @@ object Glances {
         Files.write("$dir/glance.json", Json.encodeToString(Book(pages, outside)).encodeToByteArray())
     }
 
-    /** 온몸 그림(300x330)과, 다이내믹 아일랜드의 작은 자리에 넣을 얼굴 그림(96x96). */
+    /** 온몸 그림과, 다이내믹 아일랜드의 작은 자리에 넣을 작은 그림. 꼬리와 목도리가 잘리지 않게 넓게 그리고 빈 곳을 덜어 낸다. */
     private fun draw(dir: String, name: String, p: PetState, pose: PetPose) {
         val pet = if (p.sleeping) p.copy(worn = mapOf(Slot.HAT to Accessory.NIGHTCAP)) else p
         val look = if (p.sleeping) PetPose(eyes = Eyes.CLOSED, mouth = Mouth.SMILE, squash = 0.08f) else pose
         val k = if (p.species == Species.BUNNY) 1.35f else 1.6f
-        Files.write("$dir/$name.png", picture(300, 330) { drawPet(pet, look, Offset(146f, 312f), k) }.trimmed().png())
-        Files.write("$dir/${name}_face.png", picture(96, 96) { drawPet(pet, look, Offset(47f, 93f), if (p.species == Species.BUNNY) 0.4f else 0.52f, shadow = false) }.png())
+        Files.write("$dir/$name.png", picture(480, 440) { drawPet(pet, look, Offset(220f, 380f), k) }.trimmed().png())
+        Files.write("$dir/${name}_face.png", picture(180, 165) { drawPet(pet, look, Offset(82f, 142f), k * 0.36f, shadow = false) }.trimmed().png())
     }
 
     fun scene(now: Long): Pair<DayPhase, Season> = Moment(now).let { DayPhase.of(it.hour) to Season.of(it.day.month) }
