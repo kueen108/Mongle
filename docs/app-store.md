@@ -13,7 +13,8 @@
 | 가격 | 무료. OpenAI 이용 조건 때문에도 무료여야 한다 |
 | 개인정보처리방침 | https://github.com/kueen108/Mongle/blob/main/PRIVACY.md |
 | 지원 URL | https://github.com/kueen108/Mongle |
-| 배포 지역 | 중국 본토를 뺀 모든 지역. 중국 본토는 새 AI 앱에 AI 생성 콘텐츠(AIGC) 서비스 신고와 보안 평가를 요구한다 |
+| 배포 지역 | 중국 본토와 베트남을 뺀 173곳. 중국 본토는 새 AI 앱에 AI 생성 콘텐츠(AIGC) 서비스 신고와 보안 평가를, 베트남은 게임 허가를 요구한다 |
+| Mac, Vision Pro | 시험하지 않아서 꺼 두었다 |
 | 암호화 | 면제 대상만 사용(HTTPS와 시스템 암호화). Info.plist에 적어 두었다 |
 | 라이선스 | GPL-3.0에 `LICENSE-EXCEPTION.md`의 App Store 배포 허용을 더한 것 |
 
