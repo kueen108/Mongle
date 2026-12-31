@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.TextMeasurer
@@ -67,6 +68,17 @@ fun cuteFont(lang: Lang): FontFamily {
 }
 
 fun ImageBitmap.png(): ByteArray = Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes
+
+/** 둘레의 빈 곳을 잘라 낸다. 아기든 어른이든, 모자를 썼든 자리를 꽉 채운다. */
+fun ImageBitmap.trimmed(): ImageBitmap {
+    val px = toPixelMap()
+    fun column(x: Int) = (0 until height).any { px[x, it].alpha > 0.35f }
+    fun row(y: Int) = (0 until width).any { px[it, y].alpha > 0.35f }
+    val l = (0 until width).firstOrNull(::column) ?: return this
+    val t = (0 until height).first(::row)
+    val r = (0 until width).last(::column) + 1; val b = (0 until height).last(::row) + 1
+    return picture(r - l, b - t) { drawImage(this@trimmed, Offset(-l.toFloat(), -t.toFloat())) }
+}
 
 /** 보호자가 보여 준 사진을 작게 줄여 다시 담는다. 찍은 곳과 때 같은 정보는 이때 모두 떨어져 나간다. */
 object Snap {

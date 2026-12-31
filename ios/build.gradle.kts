@@ -21,6 +21,11 @@ val config = tasks.register("config") {
     }
 }
 
+val shared = tasks.register<Copy>("sharedTests") {
+    from("../app/src/test/java/com/kokomasoft/mongle") { include("LifeTest.kt", "PetEngineTest.kt", "RoamTest.kt", "BuddyTest.kt", "WordsTest.kt") }
+    into(layout.buildDirectory.dir("tests"))
+}
+
 kotlin {
     listOf(iosArm64(), iosSimulatorArm64()).forEach {
         it.binaries.framework {
@@ -42,5 +47,17 @@ kotlin {
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
             }
         }
+        iosTest {
+            // Android의 테스트 가운데 JVM에 기대지 않는 것은 iOS에서도 그대로 돌린다.
+            kotlin.srcDir(shared)
+            dependencies { implementation(kotlin("test")) }
+        }
     }
+}
+
+// 테스트에는 앱 묶음이 없으므로 번역 파일을 실행 파일 옆에 둔다.
+tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
+    val beside = layout.buildDirectory.dir("bin/iosSimulatorArm64/debugTest/lang"); val from = file("../app/src/main/resources/lang")
+    environment("SIMCTL_CHILD_APP_DIR", file("../app").canonicalPath)
+    doFirst { from.copyRecursively(beside.get().asFile, overwrite = true) }
 }

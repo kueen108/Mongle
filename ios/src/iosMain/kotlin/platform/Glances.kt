@@ -77,7 +77,7 @@ object Glances {
         val pet = if (p.sleeping) p.copy(worn = mapOf(Slot.HAT to Accessory.NIGHTCAP)) else p
         val look = if (p.sleeping) PetPose(eyes = Eyes.CLOSED, mouth = Mouth.SMILE, squash = 0.08f) else pose
         val k = if (p.species == Species.BUNNY) 1.35f else 1.6f
-        Files.write("$dir/$name.png", picture(300, 330) { drawPet(pet, look, Offset(146f, 312f), k) }.png())
+        Files.write("$dir/$name.png", picture(300, 330) { drawPet(pet, look, Offset(146f, 312f), k) }.trimmed().png())
         Files.write("$dir/${name}_face.png", picture(96, 96) { drawPet(pet, look, Offset(47f, 93f), if (p.species == Species.BUNNY) 0.4f else 0.52f, shadow = false) }.png())
     }
 

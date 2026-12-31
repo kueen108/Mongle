@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.kokomasoft.mongle.art.DayPhase
 import com.kokomasoft.mongle.art.Season
@@ -71,7 +72,7 @@ fun DrawScope.drawYard(phase: DayPhase, season: Season, w: Float, h: Float, grou
 
     drawOval(c.far, Offset(-w * 0.3f, lawn - 74f * u), Size(w * 1.05f, 190f * u))
     drawOval(c.near, Offset(w * 0.32f, lawn - 52f * u), Size(w * 1.1f, 170f * u))
-    house(Offset(w - 86f * u, lawn + 12f * u), 1.02f * u, night)
+    house(Offset(w - 86f * u, lawn + 12f * u), 1.02f * u, night, season == Season.WINTER)
     tree(Offset(58f * u, lawn + 14f * u), 1.05f * u, c, sin(time * 0.9f) * 1.6f)
 
     // 낮은 울타리 뒤로 언덕이 보인다.
@@ -107,7 +108,7 @@ private fun DrawScope.path(w: Float, h: Float, lawn: Float, ground: Float, u: Fl
     }
 }
 
-private fun DrawScope.house(foot: Offset, u: Float, night: Boolean) {
+private fun DrawScope.house(foot: Offset, u: Float, night: Boolean, snow: Boolean) {
     val wall = if (night) Color(0xFFB9A9C8) else Color(0xFFFFF4E4); val line = if (night) Color(0xFF80709B) else Color(0xFFD9A98C)
     val roof = if (night) Color(0xFFA3678F) else Color(0xFFFF9FAE); val roofLine = if (night) Color(0xFF7E4E77) else Color(0xFFE77B8E)
     fun at(x: Float, y: Float) = Offset(foot.x + x * u, foot.y + y * u)
@@ -120,6 +121,15 @@ private fun DrawScope.house(foot: Offset, u: Float, night: Boolean) {
         quadraticTo(foot.x, foot.y + (-74f + g) * u, foot.x - (84f + g) * u, foot.y + (-88f + g) * u); close()
     }
     drawPath(top(3f), roofLine); drawPath(top(0f), roof)
+    if (snow) {
+        // 지붕 꼭대기에 소복이 쌓여 물결처럼 흘러내린다.
+        val white = if (night) Color(0xFFC9CDEB) else Color.White
+        clipPath(top(0f)) {
+            drawRect(white, at(-90f, -182f), Size(180f * u, 34f * u))
+            for ((x, r) in listOf(-46f to 12f, -28f to 15f, -5f to 11f, 15f to 14f, 38f to 13f)) drawCircle(white, r * u, at(x, -149f))
+        }
+        drawRoundRect(white, at(36f, -181f), Size(23f * u, 10f * u), CornerRadius(5f * u))
+    }
     val glass = at(0f, -122f)
     drawCircle(roofLine, 16f * u, glass); drawCircle(if (night) Color(0xFFFFE08A) else Color(0xFFD8F1FF), 12.5f * u, glass)
     drawRect(roofLine, Offset(glass.x - 1.3f * u, glass.y - 12f * u), Size(2.6f * u, 24f * u)); drawRect(roofLine, Offset(glass.x - 12f * u, glass.y - 1.3f * u), Size(24f * u, 2.6f * u))

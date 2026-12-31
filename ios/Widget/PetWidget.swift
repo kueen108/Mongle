@@ -81,9 +81,10 @@ private struct Face: View {
 
 private struct Whole: View {
     let glad: Bool
+    let width: CGFloat
     let height: CGFloat
     var body: some View {
-        if let image = Glance.image("out_\(glad ? 1 : 0).png", scale: 3) { Image(uiImage: image).resizable().scaledToFit().frame(height: height) }
+        if let image = Glance.image("out_\(glad ? 1 : 0).png", scale: 3) { Image(uiImage: image).resizable().scaledToFit().frame(width: width, height: height) }
     }
 }
 
@@ -115,7 +116,7 @@ struct OutActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: OutAttributes.self) { context in
             HStack(spacing: 10) {
-                Whole(glad: context.state.glad, height: 104)
+                Whole(glad: context.state.glad, width: 104, height: 92)
                 VStack(alignment: .leading, spacing: 8) {
                     HStack { Text(context.attributes.name).font(.system(size: 14, weight: .bold, design: .rounded)); Spacer(); Since(date: context.attributes.since).multilineTextAlignment(.trailing).frame(maxWidth: 70) }
                     Text(context.state.line).font(.system(size: 17, weight: .bold, design: .rounded)).lineLimit(2).minimumScaleFactor(0.7).contentTransition(.opacity)
@@ -123,12 +124,12 @@ struct OutActivity: Widget {
                 }.foregroundStyle(Color.ink)
             }
             .padding(14)
-            .background(LinearGradient(colors: [Color(hex: 0xAEE0FF), Color(hex: 0xE4F6FF), Color(hex: 0xBDE8B4)], startPoint: .top, endPoint: .bottom))
-            .activityBackgroundTint(Color(hex: 0xBDE8B4))
+            .background(LinearGradient(colors: [Color(hex: 0xAEE0FF), Color(hex: 0xE4F6FF), Color(hex: 0xFFF6EA)], startPoint: .top, endPoint: .bottom))
+            .activityBackgroundTint(Color(hex: 0xFFF6EA))
             .activitySystemActionForegroundColor(.ink)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { Whole(glad: context.state.glad, height: 72).padding(.leading, 4) }
+                DynamicIslandExpandedRegion(.leading) { Whole(glad: context.state.glad, width: 84, height: 66).padding(.leading, 4) }
                 DynamicIslandExpandedRegion(.trailing) { Since(date: context.attributes.since).foregroundStyle(.secondary).multilineTextAlignment(.trailing).frame(maxWidth: 60) }
                 DynamicIslandExpandedRegion(.center) { Text(context.state.line).font(.system(size: 16, weight: .bold, design: .rounded)).lineLimit(2).minimumScaleFactor(0.7) }
                 DynamicIslandExpandedRegion(.bottom) { Buttons(context: context).padding(.top, 4) }
