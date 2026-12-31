@@ -175,13 +175,13 @@ fun DreamScreen(m: GameModel, pet: PetState, dream: Dream, insets: PaddingValues
         AnimatedVisibility(bit?.vision == Vision.OWNER && pet.ownerName != null && !over, Modifier.align(Alignment.TopCenter), enter = fadeIn(androidx.compose.animation.core.tween(1200, 1400)), exit = fadeOut()) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) { Spacer(Modifier.weight(0.335f)); CuteText(pet.ownerName.orEmpty(), 34, Color(0xFFFFF3C4)); Spacer(Modifier.weight(0.665f)) }
         }
-        Column(Modifier.fillMaxWidth().padding(top = insets.calculateTopPadding() + 14.dp, start = 24.dp, end = 74.dp)) {
+        Column(Modifier.fillMaxWidth().padding(top = insets.calculateTopPadding() + 14.dp, start = 24.dp, end = 74.dp + LocalAside.current)) {
             CuteText(dream.title, 22, Color.White, maxLines = 1)
             Canvas(Modifier.size(150.dp, 26.dp)) {
                 for (i in dream.bits.indices) drawStar(Offset((13f + i * 27f).dp.toPx(), size.height / 2), 9.dp.toPx(), if (i < caught) Color(0xFFFFE27A) else Color.White.copy(alpha = 0.28f))
             }
         }
-        JellyButton({ m.closeDream() }, tr("살며시 나가기"), Modifier.align(Alignment.TopEnd).padding(top = insets.calculateTopPadding() + 10.dp, end = 14.dp).size(52.dp), radius = 26.dp, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.CLOSE, 24.dp, tint = Tone.Soft) }
+        JellyButton({ m.closeDream() }, tr("살며시 나가기"), Modifier.align(Alignment.TopEnd).padding(top = insets.calculateTopPadding() + 10.dp, end = 14.dp + LocalAside.current).size(52.dp), radius = 26.dp, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.CLOSE, 24.dp, tint = Tone.Soft) }
 
         if (!over) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = insets.calculateBottomPadding() + 34.dp, start = 26.dp, end = 26.dp)) {
             androidx.compose.runtime.key(caught) {

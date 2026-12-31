@@ -130,7 +130,7 @@ fun MatchScreen(m: GameModel, pet: PetState, insets: PaddingValues, game: MatchG
     gauge = { game.left / MatchGame.START }, step = game::step, aim = null,
     content = { started, frame ->
         if (started) Column(
-            Modifier.align(Alignment.TopCenter).padding(top = insets.calculateTopPadding() + 84.dp, start = 20.dp, end = 20.dp).widthIn(max = 420.dp),
+            Modifier.align(Alignment.TopCenter).padding(top = insets.calculateTopPadding() + 84.dp, start = 20.dp, end = 20.dp + LocalAside.current).widthIn(max = 420.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             frame()

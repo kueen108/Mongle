@@ -189,7 +189,7 @@ fun SketchScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, ru
             }
         }
 
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = top), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp + LocalAside.current, top = top), verticalAlignment = Alignment.CenterVertically) {
             CuteText(tr("마법 스케치북"), 23, modifier = Modifier.weight(1f), maxLines = 1)
             if (body == null) JellyButton({ m.closeSketch() }, tr("닫기"), Modifier.size(52.dp), radius = 26.dp, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.CLOSE, 24.dp, tint = Tone.Soft) }
         }
