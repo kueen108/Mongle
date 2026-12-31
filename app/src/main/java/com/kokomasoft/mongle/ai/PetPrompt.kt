@@ -1,5 +1,6 @@
 package com.kokomasoft.mongle.ai
 
+import com.kokomasoft.mongle.port.YARD
 import com.kokomasoft.mongle.core.Act
 import com.kokomasoft.mongle.core.Bond
 import com.kokomasoft.mongle.core.ChatLine
@@ -166,7 +167,7 @@ internal object PetPrompt {
         appendLine("보호자가 $gone 앱을 열어 너를 보러 왔다. 아직 아무 말도 하지 않았다.")
         appendLine("say: 네가 먼저 건네는 말. 혼자 있는 동안 네가 한 일이나 떠오른 생각, 지난번에 하다 만 이야기, 궁금했던 보호자의 일 가운데 지금 가장 말하고 싶은 것 하나로 시작한다. \"보고 싶었어\", \"뭐 하고 있었어?\" 같은 흔한 인사만 하지 않는다.")
         appendLine("inside: 앞으로 몇 시간 동안 보호자가 톡 건드리면 할 말 8개. 서로 다른 소재로, 요즘 나눈 이야기와 네 하루가 배어나게.")
-        appendLine("outside: 휴대폰 홈 화면에 나가 놀 때 할 말 8개. 옆 사람이 볼 수 있으니 보호자의 이름, 기억, 일정, 고민은 절대 넣지 않는다. 앱 아이콘, 벽지, 시계 같은 바깥 풍경이나 네 생각만 말한다.")
+        appendLine("outside: ${if (YARD) "마당에" else "휴대폰 홈 화면에"} 나가 놀 때 할 말 8개. 옆 사람이 볼 수 있으니 보호자의 이름, 기억, 일정, 고민은 절대 넣지 않는다. ${if (YARD) "풀밭, 꽃, 구름" else "앱 아이콘, 벽지, 시계"} 같은 바깥 풍경이나 네 생각만 말한다.")
         append("fed: 밥을 먹은 뒤 할 말 3개. played: 같이 놀고 난 뒤 할 말 3개. 모두 ${chars(40)}자를 넘지 않는다.")
     }
 

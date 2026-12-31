@@ -1,0 +1,76 @@
+# `ios/make.sh`가 이 파일로 Mongle.xcodeproj를 만든다. 프로젝트 파일은 저장소에 넣지 않는다.
+name: Mongle
+options:
+  bundleIdPrefix: com.kokomasoft
+  deploymentTarget: { iOS: "17.0" }
+  developmentLanguage: en
+settings:
+  base:
+    MARKETING_VERSION: "1.6"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: M7M9CBX3TM
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  Mongle:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      - { path: build/res, buildPhase: resources }
+      - { path: ../app/src/main/res/font, type: folder, buildPhase: resources }
+      - { path: ../app/src/main/resources/lang, type: folder, buildPhase: resources }
+    dependencies:
+      - { target: MongleWidget }
+    preBuildScripts:
+      - name: MongleKit
+        basedOnDependencyAnalysis: false
+        script: |
+          export JAVA_HOME="${JAVA_HOME:-$HOME/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home}"
+          cd "$SRCROOT/.." && ./gradlew -q -p ios embedAndSignAppleFrameworkForXcode
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kokomasoft.mongle
+        PRODUCT_NAME: Mongle
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: "$(inherited) -framework MongleKit"
+    info:
+      path: build/App-Info.plist
+      properties:
+        CFBundleDisplayName: Mongle
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleAllowMixedLocalizations: true
+        CFBundleURLTypes: [{ CFBundleURLName: com.kokomasoft.mongle, CFBundleURLSchemes: [mongle] }]
+        CADisableMinimumFrameDurationOnPhone: true
+        NSSupportsLiveActivities: true
+        NSCameraUsageDescription: Take a photo to show your pet.
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.games
+        UILaunchScreen: { UIColorName: Launch }
+        UIUserInterfaceStyle: Light
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    entitlements:
+      path: build/App.entitlements
+      properties: { com.apple.security.application-groups: [group.com.kokomasoft.mongle] }
+  MongleWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.kokomasoft.mongle.widget }
+    info:
+      path: build/Widget-Info.plist
+      properties:
+        CFBundleDisplayName: Mongle
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+    entitlements:
+      path: build/Widget.entitlements
+      properties: { com.apple.security.application-groups: [group.com.kokomasoft.mongle] }

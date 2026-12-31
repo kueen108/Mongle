@@ -24,6 +24,9 @@ import java.util.TimeZone
  * 한쪽을 고치면 다른 쪽도 고친다.
  */
 
+/** 마실을 나가는 곳. Android의 펫은 홈 화면을 돌아다니고, 다른 앱 위에 그릴 수 없는 iOS의 펫은 앱 안의 마당에서 논다. */
+const val YARD = false
+
 val Io: CoroutineDispatcher = Dispatchers.IO
 
 fun nowMillis(): Long = System.currentTimeMillis()

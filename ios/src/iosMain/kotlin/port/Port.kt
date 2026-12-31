@@ -96,6 +96,8 @@ import platform.posix.timeval
  * app/src/main/java/com/kokomasoft/mongle/port/Port.kt의 iOS 짝. 이름과 약속이 같아야 한다.
  */
 
+const val YARD = true
+
 val Io: CoroutineDispatcher = Dispatchers.IO
 
 fun nowMillis(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()

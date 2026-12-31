@@ -1,9 +1,24 @@
+import java.util.Properties
+
 // Android 앱과 따로 도는 빌드다. 그림과 규칙과 화면은 ../app의 소스를 그대로 읽고, 기기에 닿는 일만 여기서 새로 짠다.
 plugins {
     kotlin("multiplatform") version "2.5.0"
     kotlin("plugin.compose") version "2.5.0"
     kotlin("plugin.serialization") version "2.5.0"
     id("org.jetbrains.compose") version "1.13.0"
+}
+
+// 신고와 안내 주소는 Android와 같은 ../gradle.properties에서 읽는다.
+val config = tasks.register("config") {
+    val from = file("../gradle.properties"); val to = layout.buildDirectory.dir("config")
+    inputs.file(from); outputs.dir(to)
+    doLast {
+        val p = Properties().apply { from.inputStream().use(::load) }
+        fun line(name: String, key: String) = "    const val $name = \"${p.getProperty(key, "")}\"\n"
+        to.get().asFile.apply { mkdirs() }.resolve("Config.kt").writeText(
+            "package com.kokomasoft.mongle.platform\n\nobject Config {\n" + line("REPORT_URL", "mongle.reportUrl") + line("PRIVACY_URL", "mongle.privacyUrl") + line("SOURCE_URL", "mongle.sourceUrl") + "}\n",
+        )
+    }
 }
 
 kotlin {
@@ -16,6 +31,7 @@ kotlin {
     }
     sourceSets {
         iosMain {
+            kotlin.srcDir(config)
             for (part in listOf("core", "art", "ai", "ui")) kotlin.srcDir("../app/src/main/java/com/kokomasoft/mongle/$part")
             dependencies {
                 implementation("org.jetbrains.compose.ui:ui:1.13.0")

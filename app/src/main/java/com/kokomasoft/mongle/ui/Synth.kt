@@ -1,11 +1,9 @@
-package com.kokomasoft.mongle.platform
+package com.kokomasoft.mongle.ui
 
-import com.kokomasoft.mongle.ui.Sfx
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -32,9 +30,8 @@ object Synth {
         Sfx.OUCH -> listOf(Note(0f, 0.24f, 520f, 160f, 0.45f, 0.1f))
     }
 
-    fun wav(s: Sfx): ByteArray {
-        return pack(render(notes(s)))
-    }
+    /** [pitch]배 빠르게 틀어 그만큼 높은 소리로 만든다. */
+    fun wav(s: Sfx, pitch: Float = 1f): ByteArray = pack(render(notes(s)), (RATE * pitch).toInt())
 
     private fun render(list: List<Note>): FloatArray {
         val out = FloatArray(((list.maxOf { it.at + it.seconds } + 0.03f) * RATE).toInt())
@@ -64,7 +61,7 @@ object Synth {
             0f to 76, 1f to 79, 2f to 84, 3.5f to 83, 4f to 81, 5f to 76, 6f to 79, 8f to 77, 9f to 81, 10f to 84, 11f to 81, 12f to 79, 13.5f to 77, 14f to 74,
             16f to 76, 17f to 79, 18f to 88, 19f to 86, 20f to 83, 21f to 79, 22f to 76, 24f to 77, 24.5f to 79, 25f to 81, 26f to 84, 27f to 81, 28f to 79, 29f to 83, 30f to 84,
         )
-        fun hz(n: Int) = 440f * Math.pow(2.0, (n - 69) / 12.0).toFloat()
+        fun hz(n: Int) = 440f * 2.0.pow((n - 69) / 12.0).toFloat()
         val list = ArrayList<Note>()
         chords.forEachIndexed { bar, c -> listOf(0f to 0, 1f to 1, 2f to 2, 3f to 1).forEach { (b, i) -> list += Note((bar * 4 + b) * beat, 1.7f, hz(c[i] + 12), hz(c[i] + 12), 0.10f) } }
         melody.forEach { (b, n) -> list += Note(b * beat, 1.9f, hz(n), hz(n), 0.17f); list += Note(b * beat, 0.5f, hz(n + 12), hz(n + 12), 0.04f) }
@@ -75,12 +72,16 @@ object Synth {
         return pack(loop)
     }
 
-    private fun pack(out: FloatArray): ByteArray {
-        val b = ByteBuffer.allocate(44 + out.size * 2).order(ByteOrder.LITTLE_ENDIAN)
-        b.put("RIFF".toByteArray()).putInt(36 + out.size * 2).put("WAVEfmt ".toByteArray())
-        b.putInt(16).putShort(1).putShort(1).putInt(RATE).putInt(RATE * 2).putShort(2).putShort(16)
-        b.put("data".toByteArray()).putInt(out.size * 2)
-        out.forEach { b.putShort((it.coerceIn(-1f, 1f) * 32_000).toInt().toShort()) }
-        return b.array()
+    private fun pack(out: FloatArray, rate: Int = RATE): ByteArray {
+        val b = ByteArray(44 + out.size * 2)
+        var at = 0
+        fun text(t: String) = t.forEach { b[at++] = it.code.toByte() }
+        // 낮은 자리부터 적는다.
+        fun put(v: Int, size: Int) = repeat(size) { b[at++] = (v shr it * 8).toByte() }
+        text("RIFF"); put(36 + out.size * 2, 4); text("WAVEfmt ")
+        put(16, 4); put(1, 2); put(1, 2); put(rate, 4); put(rate * 2, 4); put(2, 2); put(16, 2)
+        text("data"); put(out.size * 2, 4)
+        out.forEach { put((it.coerceIn(-1f, 1f) * 32_000).toInt(), 2) }
+        return b
     }
 }

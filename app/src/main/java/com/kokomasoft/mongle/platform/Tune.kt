@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
+import com.kokomasoft.mongle.ui.Synth
 import java.io.File
 import java.util.concurrent.Executors
 

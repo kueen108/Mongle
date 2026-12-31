@@ -1,5 +1,6 @@
 package com.kokomasoft.mongle.core
 
+import com.kokomasoft.mongle.port.YARD
 import kotlinx.serialization.Serializable
 import kotlin.math.ln
 
@@ -7,7 +8,7 @@ import kotlin.math.ln
 enum class Deed(val meaning: String) {
     NONE("없음"),
     SLEEP("이불 덮고 잔다"),
-    GO_OUT("휴대폰 홈 화면으로 놀러 나간다"),
+    GO_OUT(if (YARD) "마당으로 놀러 나간다" else "휴대폰 홈 화면으로 놀러 나간다"),
     PLAY("같이 할 놀이를 고른다"),
     SNACK("간식 상자를 연다"),
     DRESS("옷장을 연다"),

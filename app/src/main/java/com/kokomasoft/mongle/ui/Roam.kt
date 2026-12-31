@@ -18,6 +18,7 @@ import com.kokomasoft.mongle.core.Pt
 import com.kokomasoft.mongle.core.Settings
 import com.kokomasoft.mongle.core.Slot
 import com.kokomasoft.mongle.core.tr
+import com.kokomasoft.mongle.port.YARD
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -221,7 +222,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
             sound(Sfx.CHIRP)
         }
         sound(Sfx.GROW)
-        change(PetEngine.run { pet.log(tr("홈 화면으로 마실을 나갔다")) })
+        change(PetEngine.run { pet.log(if (YARD) tr("마당으로 마실을 나갔다") else tr("홈 화면으로 마실을 나갔다")) })
     }
 
     /** 앱이 열리면 방 안의 제자리로 날아간다. */

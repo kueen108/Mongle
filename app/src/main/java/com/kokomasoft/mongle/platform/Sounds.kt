@@ -12,6 +12,7 @@ import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Species
 import com.kokomasoft.mongle.core.Stage
 import com.kokomasoft.mongle.ui.Sfx
+import com.kokomasoft.mongle.ui.Synth
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread

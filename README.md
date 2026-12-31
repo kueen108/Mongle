@@ -68,4 +68,4 @@ Android Studio로 열거나 `./gradlew installRelease`. 폰에서는 debug보다
 
 ## 라이선스
 
-[GPL-3.0](LICENSE). 고친 앱을 배포하려면 그 소스도 같은 조건으로 공개해야 한다. 글꼴 Jua, Baloo 2, Nunito, Mali, M PLUS Rounded 1c, ZCOOL KuaiLe, Huninn은 [SIL OFL 1.1](licenses), AndroidX·Compose·Kotlin 라이브러리는 [Apache-2.0](licenses/Apache-2.0.txt)이다. 몽글은 OpenAI나 Anthropic이 만들거나 보증한 앱이 아니다.
+[GPL-3.0](LICENSE). 고친 앱을 배포하려면 그 소스도 같은 조건으로 공개해야 한다. App Store에서 배포할 때는 [추가 허용](LICENSE-EXCEPTION.md)이 함께 적용된다. 글꼴 Jua, Baloo 2, Nunito, Mali, M PLUS Rounded 1c, ZCOOL KuaiLe, Huninn은 [SIL OFL 1.1](licenses), AndroidX·Compose·Kotlin 라이브러리는 [Apache-2.0](licenses/Apache-2.0.txt)이다. 몽글은 OpenAI나 Anthropic이 만들거나 보증한 앱이 아니다.
