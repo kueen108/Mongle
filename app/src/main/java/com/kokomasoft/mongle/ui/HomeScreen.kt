@@ -132,7 +132,7 @@ fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, runn
         pet.trip?.let { AwayCard(m, pet, it, Modifier.align(Alignment.Center).padding(horizontal = 34.dp)) }
 
         if (m.foam == null) {
-            if (m.panel != Panel.CHAT || raised < 40.dp) Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = top + 10.dp)) {
+            if (m.panel != Panel.CHAT || raised < 40.dp) Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp + LocalAside.current, top = top + 10.dp)) {
                 TopBar(m, pet)
                 if (raised < 40.dp) {
                     Spacer(Modifier.height(8.dp))

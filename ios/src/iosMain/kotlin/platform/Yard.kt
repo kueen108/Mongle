@@ -212,7 +212,7 @@ fun YardScreen(yard: Yard, device: IosDevice, font: FontFamily, insets: PaddingV
             if (!r.palHidden) r.pal?.draw(this)
         }
     }
-    JellyButton(callHome, tr("집으로 보내기"), Modifier.align(Alignment.TopEnd).padding(top = insets.calculateTopPadding() + 10.dp, end = 14.dp).size(62.dp, 64.dp), radius = 22.dp, padding = PaddingValues(0.dp)) {
+    JellyButton(callHome, tr("집으로 보내기"), Modifier.align(Alignment.TopEnd).padding(top = insets.calculateTopPadding() + 10.dp, end = 14.dp + insets.calculateRightPadding(LayoutDirection.Ltr)).size(62.dp, 64.dp), radius = 22.dp, padding = PaddingValues(0.dp)) {
         Canvas(Modifier.size(34.dp, 38.dp)) { drawHomeDoor(Offset(size.width / 2, size.height - 1f), size.height / 112f, 1f) }
     }
 }

@@ -130,7 +130,7 @@ fun OnboardScreen(m: GameModel, insets: PaddingValues, ime: Dp, startStep: Int =
                 }
             }
         }
-        if (m.hatching) JellyButton({ m.back() }, tr("그만두기"), Modifier.align(Alignment.TopEnd).padding(top = insets.calculateTopPadding() + 10.dp, end = 14.dp).size(52.dp), radius = 26.dp, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.CLOSE, 24.dp, tint = Tone.Soft) }
+        if (m.hatching) JellyButton({ m.back() }, tr("그만두기"), Modifier.align(Alignment.TopEnd).padding(top = insets.calculateTopPadding() + 10.dp, end = 14.dp + LocalAside.current).size(52.dp), radius = 26.dp, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.CLOSE, 24.dp, tint = Tone.Soft) }
     }
 }
 

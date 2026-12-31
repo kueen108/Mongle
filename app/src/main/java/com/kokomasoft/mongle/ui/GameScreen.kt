@@ -176,7 +176,7 @@ internal fun GameShell(
             draw(time)
         }
         content(started) { frame }
-        Row(Modifier.fillMaxWidth().padding(top = insets.calculateTopPadding() + 10.dp, start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = insets.calculateTopPadding() + 10.dp, start = 14.dp, end = 14.dp + LocalAside.current), verticalAlignment = Alignment.CenterVertically) {
             frame
             Row(Modifier.height(52.dp).card(26.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlyphIcon(Glyph.HEART, 24.dp); Spacer(Modifier.width(6.dp)); CuteText("${score()}", 21)

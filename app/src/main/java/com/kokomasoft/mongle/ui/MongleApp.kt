@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -41,6 +42,9 @@ import com.kokomasoft.mongle.core.tr
 
 /** 펼친 폰이나 태블릿에서 폰 비율 화면의 양옆에 남는 너비. 방과 하늘은 여기까지 이어 그린다. */
 internal val LocalSpill = compositionLocalOf { 0.dp }
+
+/** 카메라와 시각이 오른쪽 위에 있는 기기(iPhone Duo)에서 위쪽 단추가 비켜설 너비. */
+internal val LocalAside = compositionLocalOf { 0.dp }
 
 @Composable
 fun MongleApp(m: GameModel, font: FontFamily, insets: PaddingValues, ime: Dp, running: Boolean = true) {
@@ -65,7 +69,8 @@ fun MongleApp(m: GameModel, font: FontFamily, insets: PaddingValues, ime: Dp, ru
             val spill = ((maxWidth - maxHeight * 0.62f) / 2).coerceAtLeast(0.dp)
             // 방과 스케치북과 꿈은 화면 끝까지 스스로 채운다.
             val open = pet != null && !m.hatching && (m.sketching || m.dreaming != null || m.playing == null && card == null && grown == null)
-            CompositionLocalProvider(LocalSpill provides spill) { Box(Modifier.fillMaxHeight().widthIn(max = maxHeight * 0.62f).then(if (open) Modifier else Modifier.clipToBounds())) {
+            val aside = (insets.calculateRightPadding(LayoutDirection.Ltr) - spill).coerceAtLeast(0.dp)
+            CompositionLocalProvider(LocalSpill provides spill, LocalAside provides aside) { Box(Modifier.fillMaxHeight().widthIn(max = maxHeight * 0.62f).then(if (open) Modifier else Modifier.clipToBounds())) {
                 when {
                     !m.loaded -> Unit
                     pet == null || m.hatching -> OnboardScreen(m, insets, ime, running = running)
