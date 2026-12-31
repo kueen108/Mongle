@@ -1,0 +1,20 @@
+Karşında Mongle: parmağının ucuyla okşayınca yumuşacık çöken minik bir dost.
+
+Yumurtadan çıkar ve ona nasıl baktığına göre 16 hâlden birine büyür. Çok kucaklanan dostla oyunu seven dost farklı büyür.
+
+• Canlanan çizimler: İstediğini çiz ve basılı tut. Gözleri ve bacakları çıkar, kâğıttan zıplar ve sizinle yaşar.
+• Rüyalar: Uyuyan dostunun rüyasına gir.
+• Gezinti: Dostun bahçeye çıkıp oynar. Fırlatırsan duvara yapışır ya da seker. Tebeşirle çizdiğin kaydırak ve top gerçek olur. Uygulamadan çıkınca seni Dynamic Island’da ve Kilit Ekranı’nda bekler.
+• Sohbet: Konuşursan yanıt verir, sevdiğin şeyleri ve planlarını hatırlar.
+• Gezi: Yol yemeğini hazırla, kartlar ve hatıralarla geri dönsün.
+• Mini oyunlar: Atıştırmalık yakala, bulutlarda zıpla, eşleri bul.
+• Giyim: Şapkalar, gözlükler, kolyeler ve değişen odalar.
+• Köy: Büyüyen dostlar köyde yaşar ve misafirliğe gelir.
+• Widget: Uygulamayı açmadan keyfini gör.
+
+Yoğun bir gün mü? Dinlen. Dostun gitmez, ölmez ve reklam yoktur.
+
+Yapay zekâ ile sohbet
+Basit sohbet ve tüm oyunlar hiçbir şey bağlamadan çalışır. Kendi ChatGPT Plus veya Pro hesabını ya da bir Claude API anahtarını bağlarsan dostun yanıtlarını kendi düşünür. Bu durumda konuşmalar, anılar ve gösterdiğin fotoğraflar o şirkete gönderilir, kullanım kendi hesabından düşer. ChatGPT bağlantısı 14 yaş ve üzeri içindir. Yapay zekâ yanılabilir, tuhaf bir yanıtı uygulama içinden bildirebilirsin.
+
+Mongle açık kaynaklıdır (GPL-3.0) ve 16 dilde sunulur. OpenAI veya Anthropic ile bağlantısı yoktur.

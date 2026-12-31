@@ -8,6 +8,9 @@ import com.kokomasoft.mongle.core.Lines
 import com.kokomasoft.mongle.core.Mood
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Plan
+import com.kokomasoft.mongle.port.nowMillis
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 
@@ -44,7 +47,7 @@ interface PetBrain {
      * [state]의 chat에는 아직 [heard]가 들어 있지 않다.
      * [first]는 답이 다 오기 전에 먼저 완성된 말풍선을 차례로 받는다. 부르지 않을 수도 있다.
      */
-    suspend fun reply(state: PetState, heard: String, now: Long = System.currentTimeMillis(), first: (PetReply) -> Unit = {}): PetReply
+    suspend fun reply(state: PetState, heard: String, now: Long = nowMillis(), first: (PetReply) -> Unit = {}): PetReply
     suspend fun diary(state: PetState): String
 }
 
@@ -93,11 +96,11 @@ abstract class Thinker : PetBrain {
 
     /** 서버가 잠깐 바쁘거나 연결이 끊겼으면 한 번 더 해 본다. 오래 기다린 뒤라면 그만둔다. */
     private suspend fun <T> steady(again: () -> Boolean = { true }, work: suspend () -> T): T {
-        val start = System.nanoTime()
+        val start = TimeSource.Monotonic.markNow()
         return try {
             work()
         } catch (e: BrainException) {
-            if (!e.passing || !again() || System.nanoTime() - start > 15_000_000_000L) throw e
+            if (!e.passing || !again() || start.elapsedNow() > 15.seconds) throw e
             delay(1_200)
             work()
         }

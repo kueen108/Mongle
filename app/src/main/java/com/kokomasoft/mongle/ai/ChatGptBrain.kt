@@ -1,7 +1,12 @@
 package com.kokomasoft.mongle.ai
 
 import com.kokomasoft.mongle.core.tr
-import kotlinx.coroutines.Dispatchers
+import com.kokomasoft.mongle.port.Answer
+import com.kokomasoft.mongle.port.Io
+import com.kokomasoft.mongle.port.NetException
+import com.kokomasoft.mongle.port.http
+import kotlin.concurrent.Volatile
+import kotlin.io.encoding.Base64
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -12,10 +17,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.Base64
 
 data class GptModel(val slug: String, val name: String)
 
@@ -38,15 +39,11 @@ class ChatGptBrain(
 
 
     suspend fun models(): List<GptModel> = authorized { token ->
-        val c = open("$base/models", token)
-        try {
-            if (c.responseCode != 200) throw failure(c)
-            val list = Json.parseToJsonElement(c.inputStream.bufferedReader().readText()).jsonObject["models"] as? JsonArray
-            list.orEmpty().map { it.jsonObject }.filter { it.text("visibility") == "list" }
-                .mapNotNull { m -> m.text("slug")?.let { GptModel(it, m.text("display_name") ?: it) } }
-        } finally {
-            c.disconnect()
-        }
+        val got = http("$base/models", bearer(token), readTimeout = 90_000)
+        if (got.status != 200) throw failure(got)
+        val list = Json.parseToJsonElement(got.text).jsonObject["models"] as? JsonArray
+        list.orEmpty().map { it.jsonObject }.filter { it.text("visibility") == "list" }
+            .mapNotNull { m -> m.text("slug")?.let { GptModel(it, m.text("display_name") ?: it) } }
     }
 
     override suspend fun ask(system: String, talk: List<Turn>, shape: Shape, partial: (String) -> Unit): JsonObject {
@@ -77,34 +74,25 @@ class ChatGptBrain(
     }
 
     private fun stream(token: String, body: String, partial: (String) -> Unit): String {
-        val c = open("$base/responses", token)
-        try {
-            c.requestMethod = "POST"
-            c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json")
-            c.setRequestProperty("Accept", "text/event-stream")
-            c.outputStream.use { it.write(body.toByteArray()) }
-            if (c.responseCode != 200) throw failure(c)
-            val said = StringBuilder()
-            c.inputStream.bufferedReader().useLines { lines ->
-                for (line in lines) {
-                    if (!line.startsWith("data:")) continue
-                    val data = line.removePrefix("data:").trim()
-                    if (data == "[DONE]") break
-                    val event = Json.parseToJsonElement(data).jsonObject
-                    when (event.text("type")) {
-                        "response.output_text.delta" -> { said.append(event.text("delta").orEmpty()); partial(said.toString()) }
-                        "response.completed" -> return said.toString()
-                        "response.failed" -> throw explain(event["response"] as? JsonObject, 200)
-                        "error" -> throw explain(event, 200)
-                        "response.incomplete" -> throw BrainException(tr("말을 하다가 멈췄어요. 다시 말을 걸어 주세요."))
-                    }
-                }
+        val said = StringBuilder()
+        var done = false
+        val headers = bearer(token) + mapOf("Content-Type" to "application/json", "Accept" to "text/event-stream")
+        val got = http("$base/responses", headers, body, readTimeout = 90_000) { line ->
+            val data = if (line.startsWith("data:")) line.removePrefix("data:").trim() else return@http true
+            if (data == "[DONE]") return@http false
+            val event = Json.parseToJsonElement(data).jsonObject
+            when (event.text("type")) {
+                "response.output_text.delta" -> { said.append(event.text("delta").orEmpty()); partial(said.toString()) }
+                "response.completed" -> done = true
+                "response.failed" -> throw explain(event["response"] as? JsonObject, 200)
+                "error" -> throw explain(event, 200)
+                "response.incomplete" -> throw BrainException(tr("말을 하다가 멈췄어요. 다시 말을 걸어 주세요."))
             }
-            throw IOException("response.completed 없이 끝남")
-        } finally {
-            c.disconnect()
+            !done
         }
+        if (got.status != 200) throw failure(got)
+        if (!done) throw NetException("response.completed 없이 끝남")
+        return said.toString()
     }
 
     /** 이 모델이 받지 않는 옵션을 보냈다. */
@@ -115,7 +103,7 @@ class ChatGptBrain(
     private class Unauthorized : Exception()
 
     /** 토큰을 거절당하면 새 토큰으로 한 번만 다시 해 본다. */
-    private suspend fun <T> authorized(work: (String) -> T): T = withContext(Dispatchers.IO) {
+    private suspend fun <T> authorized(work: (String) -> T): T = withContext(Io) {
         try {
             val first = auth.token()
             try {
@@ -126,24 +114,17 @@ class ChatGptBrain(
             }
         } catch (e: Unauthorized) {
             throw BrainException(tr("ChatGPT가 연결을 받아 주지 않아요. 설정에서 다시 연결해 주세요."), e)
-        } catch (e: IOException) {
+        } catch (e: NetException) {
             throw BrainException(tr("인터넷 연결이 끊겼어요. 연결을 확인해 주세요."), e, passing = true)
         } catch (e: IllegalArgumentException) {
             throw BrainException(tr("ChatGPT 응답을 읽지 못했어요. 다시 말을 걸어 주세요."), e)
         }
     }
 
-    private fun open(url: String, token: String) = (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 10_000
-        readTimeout = 90_000
-        instanceFollowRedirects = false
-        setRequestProperty("Authorization", "Bearer $token")
-    }
+    private fun bearer(token: String) = mapOf("Authorization" to "Bearer $token")
 
-    private fun failure(c: HttpURLConnection): Exception {
-        val text = c.errorStream?.bufferedReader()?.readText().orEmpty()
-        return explain(runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull(), c.responseCode)
-    }
+    private fun failure(got: Answer): Exception =
+        explain(runCatching { Json.parseToJsonElement(got.text).jsonObject }.getOrNull(), got.status)
 
     private fun explain(body: JsonObject?, status: Int): Exception {
         val error = (body?.get("error") as? JsonObject) ?: body
@@ -170,11 +151,11 @@ class ChatGptBrain(
             if (t.image == null) put("content", t.text)
             else putJsonArray("content") {
                 add(buildJsonObject { put("type", "input_text"); put("text", t.text) })
-                add(buildJsonObject { put("type", "input_image"); put("image_url", "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(t.image)) })
+                add(buildJsonObject { put("type", "input_image"); put("image_url", "data:image/jpeg;base64," + Base64.encode(t.image)) })
             }
         }
 
         /** 생각의 깊이를 고를 수 없는 모델. 앱이 켜져 있는 동안 기억한다. */
-        val slow: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+        @Volatile var slow: Set<String> = emptySet()
     }
 }

@@ -2,7 +2,20 @@ package com.kokomasoft.mongle.ai
 
 import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.core.tr
-import kotlinx.coroutines.Dispatchers
+import com.kokomasoft.mongle.port.Answer
+import com.kokomasoft.mongle.port.Io
+import com.kokomasoft.mongle.port.Loopback
+import com.kokomasoft.mongle.port.NetException
+import com.kokomasoft.mongle.port.http
+import com.kokomasoft.mongle.port.nowMillis
+import com.kokomasoft.mongle.port.randomBytes
+import com.kokomasoft.mongle.port.sha256
+import com.kokomasoft.mongle.port.verifyRs256
+import kotlin.io.encoding.Base64
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -18,23 +31,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
-import java.io.IOException
-import java.math.BigInteger
-import java.net.HttpURLConnection
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.net.SocketTimeoutException
-import java.net.URL
-import java.net.URLDecoder
-import java.net.URLEncoder
-import java.security.GeneralSecurityException
-import java.security.KeyFactory
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.security.Signature
-import java.security.spec.RSAPublicKeySpec
-import java.util.Base64
-import java.util.UUID
 
 /** 기기에 암호화해 두는 ChatGPT 연결 정보. */
 @Serializable
@@ -62,17 +58,18 @@ data class ChatGptLink(
  * 브라우저에서 로그인하면 OpenAI가 127.0.0.1로 결과를 돌려주고, 여기서 잠깐 연 소켓이 그걸 받는다.
  * 비밀번호는 앱을 거치지 않는다. 규격: https://developers.openai.com/siwc/token-sharing-open-source/sign-in
  */
+@OptIn(ExperimentalUuidApi::class)
 class ChatGptAuth(
     private val load: () -> String?,
     private val save: (String) -> Unit,
     private val issuer: String = "https://auth.openai.com",
-    private val now: () -> Long = System::currentTimeMillis,
+    private val now: () -> Long = ::nowMillis,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
 
     private fun link(): ChatGptLink = load()?.let { runCatching { json.decodeFromString<ChatGptLink>(it) }.getOrNull() }
-        ?: ChatGptLink("urn:uuid:${UUID.randomUUID()}").also(::store)
+        ?: ChatGptLink("urn:uuid:${Uuid.random()}").also(::store)
 
     private fun store(link: ChatGptLink) = save(json.encodeToString(link))
 
@@ -80,15 +77,15 @@ class ChatGptAuth(
     val email: String? get() = if (load() == null) null else link().email
 
     /** [openBrowser]로 로그인 화면을 띄우고 돌아올 때까지 기다린다. 취소하면 소켓도 닫힌다. [fresh]면 전에 쓰던 계정을 잊고 처음부터 연결한다. */
-    suspend fun signIn(fresh: Boolean = false, openBrowser: suspend (String) -> Unit, returned: suspend () -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun signIn(fresh: Boolean = false, openBrowser: suspend (String) -> Unit, returned: suspend () -> Unit) = withContext(Io) {
         lock.withLock {
             val old = link().let { if (fresh) ChatGptLink(it.hostId) else it }
             val config = discover()
             val state = random()
             val nonce = random()
             val verifier = random()
-            ServerSocket(0, 8, InetAddress.getByName("127.0.0.1")).use { server ->
-                val redirect = "http://127.0.0.1:${server.localPort}$CALLBACK"
+            Loopback().use { server ->
+                val redirect = "http://127.0.0.1:${server.port}$CALLBACK"
                 val query = buildMap {
                     put("client_id", old.clientId ?: "dynamic_agent_client")
                     if (old.clientId == null) put("agent_name_hint", "Mongle")
@@ -103,7 +100,7 @@ class ChatGptAuth(
                     put("state", state)
                     put("nonce", nonce)
                     put("code_challenge_method", "S256")
-                    put("code_challenge", b64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray())))
+                    put("code_challenge", b64(sha256(verifier.encodeToByteArray())))
                 }
                 openBrowser("${config.authorize}?${form(query)}")
                 val back = waitForCallback(server, state)
@@ -136,7 +133,7 @@ class ChatGptAuth(
     }
 
     /** 바로 쓸 수 있는 토큰. 만료가 가까우면 새로 받는다. */
-    suspend fun token(): String = withContext(Dispatchers.IO) {
+    suspend fun token(): String = withContext(Io) {
         lock.withLock {
             val old = link()
             val refresh = old.refresh ?: throw BrainException(EXPIRED)
@@ -160,7 +157,7 @@ class ChatGptAuth(
     }
 
     /** 기기에서 지우고 OpenAI 쪽 연결도 끊는다. 서버까지 끊겼으면 true. */
-    suspend fun signOut(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun signOut(): Boolean = withContext(Io) {
         lock.withLock {
             val old = link()
             val refresh = old.refresh ?: return@withLock true
@@ -178,11 +175,10 @@ class ChatGptAuth(
         for (wait in longArrayOf(400, 1_200, 0)) {
             try {
                 val url = discover().revoke ?: return false
-                val c = open(url, mapOf("token" to refresh, "token_type_hint" to "refresh_token", "client_id" to clientId))
-                val code = try { c.responseCode } finally { c.disconnect() }
+                val code = ask(url, mapOf("token" to refresh, "token_type_hint" to "refresh_token", "client_id" to clientId)).status
                 if (code == 200) return true
                 if (code < 500) return false
-            } catch (e: IOException) {
+            } catch (e: NetException) {
                 // 다시 해 본다.
             } catch (e: BrainException) {
                 // 다시 해 본다.
@@ -202,40 +198,29 @@ class ChatGptAuth(
 
     // --- 브라우저가 돌아오는 곳
 
-    private suspend fun waitForCallback(server: ServerSocket, state: String): Map<String, String> {
-        server.soTimeout = 500
-        val deadline = System.nanoTime() + 10 * 60 * 1_000_000_000L
-        while (System.nanoTime() < deadline) {
+    private suspend fun waitForCallback(server: Loopback, state: String): Map<String, String> {
+        val start = TimeSource.Monotonic.markNow()
+        while (start.elapsedNow() < 10.minutes) {
             currentCoroutineContext().ensureActive()
-            val socket = try { server.accept() } catch (e: SocketTimeoutException) { continue }
             // 로그인과 상관없는 접속이나 state가 다른 접속은 무시하고 계속 기다린다.
-            val query = try { socket.use { answer(it, state) } } catch (e: IOException) { null }
-            if (query != null) return query
+            var back: Map<String, String>? = null
+            server.once { first -> page(first, state) { back = it } }
+            back?.let { return it }
         }
         throw BrainException(tr("로그인을 너무 오래 기다렸어요. 다시 시도해 주세요."))
     }
 
-    private fun answer(socket: java.net.Socket, state: String): Map<String, String>? {
-        socket.soTimeout = 5_000
-        val reader = socket.getInputStream().bufferedReader()
-        val first = reader.readLine() ?: return null
-        while (!reader.readLine().isNullOrEmpty()) Unit
+    /** 요청 [first]에 돌려줄 답. 기다리던 손님이면 [ours]에 가져온 값을 넘긴다. */
+    private fun page(first: String, state: String, ours: (Map<String, String>) -> Unit): ByteArray {
         val (method, target) = first.split(" ").let { it[0] to it.getOrElse(1) { "" } }
         val query = target.substringAfter("?", "").split("&").filter { "=" in it }
-            .associate { it.substringBefore("=") to URLDecoder.decode(it.substringAfter("="), "UTF-8") }
-        val ours = method == "GET" && target.substringBefore("?") == CALLBACK &&
-            MessageDigest.isEqual(query["state"].orEmpty().toByteArray(), state.toByteArray())
-        val page = if (ours) DONE_PAGE else "Not found"
-        val body = page.toByteArray()
-        socket.getOutputStream().run {
-            write(
-                ("HTTP/1.1 ${if (ours) "200 OK" else "404 Not Found"}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${body.size}\r\n" +
-                    "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n").toByteArray(),
-            )
-            write(body)
-            flush()
-        }
-        return query.takeIf { ours }
+            .associate { it.substringBefore("=") to unescape(it.substringAfter("=")) }
+        val ok = method == "GET" && target.substringBefore("?") == CALLBACK && same(query["state"].orEmpty(), state)
+        if (ok) ours(query)
+        val body = (if (ok) DONE_PAGE else "Not found").encodeToByteArray()
+        val head = "HTTP/1.1 ${if (ok) "200 OK" else "404 Not Found"}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${body.size}\r\n" +
+            "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"
+        return head.encodeToByteArray() + body
     }
 
     // --- OpenAI 인증 서버
@@ -259,12 +244,8 @@ class ChatGptAuth(
             val body = json.parseToJsonElement(unb64(parts[1]).decodeToString()).jsonObject
             val key = (get(config.keys)["keys"] as? JsonArray).orEmpty().map { it.jsonObject }
                 .firstOrNull { it.text("kid") == head.text("kid") && it.text("kty") == "RSA" } ?: throw BrainException(BAD_ID)
-            fun number(name: String) = BigInteger(1, unb64(key.text(name).orEmpty()))
-            val signed = Signature.getInstance("SHA256withRSA").run {
-                initVerify(KeyFactory.getInstance("RSA").generatePublic(RSAPublicKeySpec(number("n"), number("e"))))
-                update("${parts[0]}.${parts[1]}".toByteArray())
-                verify(unb64(parts[2]))
-            }
+            fun number(name: String) = unb64(key.text(name).orEmpty())
+            val signed = verifyRs256(number("n"), number("e"), "${parts[0]}.${parts[1]}".encodeToByteArray(), unb64(parts[2]))
             val audience = when (val a = body["aud"]) {
                 is JsonArray -> a.map { (it as? JsonPrimitive)?.contentOrNull }
                 is JsonPrimitive -> listOf(a.contentOrNull)
@@ -276,8 +257,6 @@ class ChatGptAuth(
                 expires * 1000 > now() - 5_000 && !body.text("sub").isNullOrEmpty()
             if (!ok) throw BrainException(BAD_ID)
             return body
-        } catch (e: GeneralSecurityException) {
-            throw BrainException(BAD_ID, e)
         } catch (e: IllegalArgumentException) {
             throw BrainException(BAD_ID, e)
         }
@@ -287,31 +266,17 @@ class ChatGptAuth(
         fun shown() = BrainException(if (status >= 500 || status == 429) tr("ChatGPT 서버가 바빠요. 잠시 뒤에 다시 시도해 주세요.") else tr("ChatGPT 연결에 문제가 있어요. ({0})", code ?: status))
     }
 
-    private fun open(url: String, fields: Map<String, String>?): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 10_000
-        readTimeout = 30_000
-        instanceFollowRedirects = false
-        setRequestProperty("Accept", "application/json")
-        if (fields != null) {
-            requestMethod = "POST"
-            doOutput = true
-            setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-            outputStream.use { it.write(form(fields).toByteArray()) }
-        }
+    private fun ask(url: String, fields: Map<String, String>?): Answer {
+        val headers = mapOf("Accept" to "application/json")
+        return if (fields == null) http(url, headers) else http(url, headers + ("Content-Type" to "application/x-www-form-urlencoded"), form(fields))
     }
 
     private fun fetch(url: String, fields: Map<String, String>?): JsonObject = try {
-        val c = open(url, fields)
-        try {
-            val code = c.responseCode
-            val text = (if (code == 200) c.inputStream else c.errorStream)?.bufferedReader()?.readText().orEmpty()
-            val body = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
-            if (code != 200) throw TokenRejected(body?.text("error") ?: (body?.get("error") as? JsonObject)?.text("code"), code)
-            body ?: throw BrainException(tr("ChatGPT 응답을 읽지 못했어요. 다시 시도해 주세요."))
-        } finally {
-            c.disconnect()
-        }
-    } catch (e: IOException) {
+        val got = ask(url, fields)
+        val body = runCatching { json.parseToJsonElement(got.text).jsonObject }.getOrNull()
+        if (got.status != 200) throw TokenRejected(body?.text("error") ?: (body?.get("error") as? JsonObject)?.text("code"), got.status)
+        body ?: throw BrainException(tr("ChatGPT 응답을 읽지 못했어요. 다시 시도해 주세요."))
+    } catch (e: NetException) {
         throw BrainException(tr("인터넷 연결을 확인해 주세요."), e)
     }
 
@@ -324,7 +289,7 @@ class ChatGptAuth(
         throw if (fields["grant_type"] == "refresh_token") e else e.shown()
     }
 
-    private fun random() = b64(ByteArray(32).also(SecureRandom()::nextBytes))
+    private fun random() = b64(randomBytes(32))
 
     private companion object {
         const val RESOURCE = "https://api.openai.com/v1"
@@ -337,8 +302,38 @@ class ChatGptAuth(
             "<body style='font:18px sans-serif;text-align:center;padding:30vh 24px;background:#fff0e3;color:#5b3a35'>${tr("몽글로 돌아가면 연결이 마무리돼요.")}<br>${tr("이 창은 닫아도 괜찮아요.")}" +
             "<script>history.replaceState(null,'','/done')</script>"
 
-        fun b64(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-        fun unb64(text: String): ByteArray = Base64.getUrlDecoder().decode(text)
-        fun form(fields: Map<String, String>) = fields.entries.joinToString("&") { "${it.key}=${URLEncoder.encode(it.value, "UTF-8")}" }
+        private val url64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
+        fun b64(bytes: ByteArray): String = url64.encode(bytes)
+        fun unb64(text: String): ByteArray = url64.decode(text)
+        fun form(fields: Map<String, String>) = fields.entries.joinToString("&") { "${it.key}=${escape(it.value)}" }
+
+        private fun escape(text: String) = buildString {
+            for (b in text.encodeToByteArray()) {
+                val c = (b.toInt() and 0xFF).toChar()
+                when {
+                    c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in "-._*" -> append(c)
+                    c == ' ' -> append('+')
+                    else -> append('%').append(c.code.toString(16).uppercase().padStart(2, '0'))
+                }
+            }
+        }
+
+        /** 짝이 안 맞는 %는 글자 그대로 둔다. */
+        private fun unescape(text: String): String {
+            val from = text.encodeToByteArray()
+            val out = ArrayList<Byte>(from.size)
+            var i = 0
+            while (i < from.size) {
+                val hex = if (from[i] == '%'.code.toByte() && i + 2 < from.size) from.decodeToString(i + 1, i + 3).toIntOrNull(16) else null
+                if (hex != null) { out += hex.toByte(); i += 3 } else { out += if (from[i] == '+'.code.toByte()) ' '.code.toByte() else from[i]; i++ }
+            }
+            return out.toByteArray().decodeToString()
+        }
+
+        /** 어디까지 맞았는지 걸린 시간으로 새지 않게 끝까지 견준다. */
+        private fun same(a: String, b: String): Boolean {
+            val x = sha256(a.encodeToByteArray()); val y = sha256(b.encodeToByteArray())
+            return x.indices.fold(0) { d, i -> d or (x[i].toInt() xor y[i].toInt()) } == 0
+        }
     }
 }

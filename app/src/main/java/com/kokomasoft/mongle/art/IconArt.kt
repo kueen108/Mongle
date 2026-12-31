@@ -161,7 +161,7 @@ private fun DrawScope.burr() {
     val spikes = Path().apply {
         val n = 18
         for (i in 0 until n * 2) {
-            val a = i * Math.PI.toFloat() / n
+            val a = i * kotlin.math.PI.toFloat() / n
             val r = if (i % 2 == 0) 21.5f else 14f
             if (i == 0) moveTo(cos(a) * r, sin(a) * r) else lineTo(cos(a) * r, sin(a) * r)
         }

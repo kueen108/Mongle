@@ -1,5 +1,6 @@
 package com.kokomasoft.mongle.ui
 
+import com.kokomasoft.mongle.port.YARD
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -71,6 +72,7 @@ import com.kokomasoft.mongle.art.drawFood
 import com.kokomasoft.mongle.art.drawPet
 import com.kokomasoft.mongle.art.roomColors
 import com.kokomasoft.mongle.core.Accessory
+import com.kokomasoft.mongle.core.ChatLine
 import com.kokomasoft.mongle.core.Food
 import com.kokomasoft.mongle.core.Korean
 import com.kokomasoft.mongle.core.Lang
@@ -79,9 +81,9 @@ import com.kokomasoft.mongle.core.Mood
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.RoomTheme
 import com.kokomasoft.mongle.core.SKIP_QUESTION
-import com.kokomasoft.mongle.core.ChatLine
 import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.core.tr
+import com.kokomasoft.mongle.port.oneDecimal
 
 /** 아래에서 올라오는 종이 판. */
 @Composable
@@ -312,6 +314,7 @@ private fun SettingsPanel(m: GameModel, pet: PetState) = Column(Modifier.vertica
                 JellyButton({ if (m.linking) m.linkGpt() else asking = true }, label, Modifier.fillMaxWidth(), if (m.linking) Tone.Paper else Tone.Pink, if (m.linking) Tone.Edge else Tone.PinkDeep) { CuteText(label, 16, if (m.linking) Tone.Soft else Tone.Ink, maxLines = 1) }
             } else {
                 CuteText(tr("대화, 펫이 기억하는 사실, 일기가 OpenAI로 전송되고 내 플랜 사용량이 줄어요. 몽글은 내 ChatGPT 대화 기록을 볼 수 없어요."), 14)
+                CuteText(tr("펫에게 보여 준 사진과 그린 그림도 함께 전송돼요."), 14)
                 Spacer(Modifier.height(10.dp))
                 CuteText(tr("플랜을 언제 써도 될까요? 나중에 바꿀 수 있어요."), 14, Tone.Soft)
                 Spacer(Modifier.height(8.dp))
@@ -342,6 +345,8 @@ private fun SettingsPanel(m: GameModel, pet: PetState) = Column(Modifier.vertica
             JellyButton({ m.setKey(null) }, tr("키 지우기"), Modifier.fillMaxWidth()) { CuteText(tr("키 지우기"), 15, Tone.Soft, maxLines = 1) }
         } else {
             CuteText(tr("API 키를 넣어 주세요. 요금은 키 주인에게 청구돼요. Max, Ultra, Team 구독에는 매달 API 크레딧이 들어 있어서, 연결해 두면 그 크레딧부터 써요. 펫이 먼저 말을 걸 때도 쓰고, 이건 연결한 뒤에 끌 수 있어요."), 14, Tone.Soft)
+            Spacer(Modifier.height(8.dp))
+            CuteText(tr("저장하면 대화, 펫이 기억하는 사실, 일기, 펫에게 보여 준 사진과 그린 그림이 {0}에 전송되는 데 동의하게 돼요.", "Anthropic"), 14)
             Spacer(Modifier.height(10.dp))
             var key by remember { mutableStateOf("") }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -375,8 +380,9 @@ private fun SettingsPanel(m: GameModel, pet: PetState) = Column(Modifier.vertica
         Toggle(tr("진동"), s.haptic) { m.change(s.copy(haptic = it)) }
         Toggle(tr("배고플 때, 여행에서 돌아올 때 알림"), s.notify) { m.change(s.copy(notify = it)) }
     }
-    Group(tr("홈 화면 마실")) {
+    Group(if (YARD) tr("마실") else tr("홈 화면 마실")) {
         Toggle(tr("폰을 기울이면 그쪽으로 떨어지기"), s.tilt) { m.change(s.copy(tilt = it)) }
+        if (YARD) CuteText(tr("마실 중에 앱을 나가면 잠금 화면과 다이내믹 아일랜드까지 따라가요."), 14, Tone.Soft)
     }
     Group(tr("언어")) {
         CuteText(tr("화면의 글과 펫이 하는 말이 모두 바뀌어요."), 14, Tone.Soft)
@@ -389,6 +395,7 @@ private fun SettingsPanel(m: GameModel, pet: PetState) = Column(Modifier.vertica
             }
         }
     }
+    if (YARD) Group(tr("홈 화면 위젯")) { CuteText(tr("홈 화면의 빈 곳을 꾹 누르고 위젯 추가에서 몽글을 찾아 놓아 주세요."), 14, Tone.Soft) }
     if (m.canPin) Group(tr("홈 화면 위젯")) {
         CuteText(tr("앱을 열지 않아도 {0} 볼 수 있어요.", Korean.eul(pet.name)), 14, Tone.Soft)
         Spacer(Modifier.height(10.dp))
@@ -482,7 +489,7 @@ private fun Heard(m: GameModel) {
         Spacer(Modifier.width(8.dp))
         CuteText(
             when (c?.ok) {
-                true -> tr("{0}가 방금 {1}초 만에 답했어요.", who, "%.1f".format(c.seconds)) + (c.model?.let { "\n" + tr("모델: {0}", it) } ?: "")
+                true -> tr("{0}가 방금 {1}초 만에 답했어요.", who, oneDecimal(c.seconds)) + (c.model?.let { "\n" + tr("모델: {0}", it) } ?: "")
                 false -> tr("{0}가 답하지 못했어요. {1}", who, c.why)
                 null -> tr("로그인은 되어 있어요. 답하는지는 아직 확인하지 않았어요.")
             },

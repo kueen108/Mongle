@@ -1,0 +1,20 @@
+Das ist Mongle, ein kleines Tierchen, das unter deiner Fingerspitze sanft nachgibt.
+
+Es schlüpft aus einem Ei und wächst zu einer von 16 Formen heran, je nachdem, wie du es pflegst. Ein Tierchen, das viel gekuschelt wird, wird anders groß als eines, das gern spielt.
+
+• Lebendige Bilder: Zeichne etwas, halte gedrückt, und es bekommt Augen und Beine, springt vom Papier und zieht ein.
+• Träume: Besuche den Traum deines schlafenden Tierchens.
+• Ausflug: Dein Tierchen tobt draußen im Garten. Wirf es, und es klebt an der Wand oder prallt ab. Rutschen und Bälle, die du mit Kreide malst, werden echt. Verlässt du die App, wartet es in der Dynamic Island und auf dem Sperrbildschirm.
+• Reden: Sprich mit ihm, es antwortet und merkt sich, was du magst und was du vorhast.
+• Reisen: Pack ihm eine Lunchbox ein, und es kommt mit Postkarten und Andenken zurück.
+• Minispiele: Snacks fangen, auf Wolken hüpfen, Paare finden.
+• Anziehen: Hüte, Brillen, Ketten und neue Zimmer.
+• Dorf: Erwachsene Tierchen wohnen im Dorf und kommen zu Besuch.
+• Widget: Sieh seine Laune, ohne die App zu öffnen.
+
+Viel zu tun? Mach ruhig Pause. Dein Tierchen geht nicht weg und stirbt nie, und es gibt keine Werbung.
+
+KI-Chat
+Einfache Gespräche und alle Spiele gehen ohne Verbindung. Verbindest du dein eigenes ChatGPT-Konto mit Plus oder Pro oder einen Claude-API-Schlüssel, denkt sich dein Tierchen seine Antworten selbst aus. Gespräche, Erinnerungen und gezeigte Fotos gehen dann an diese Firma, und die Nutzung zählt zu deinem Konto. Die ChatGPT-Verbindung ist ab 14 Jahren. KI-Antworten können falsch sein, seltsame Antworten kannst du in der App melden.
+
+Mongle ist quelloffen (GPL-3.0) und in 16 Sprachen verfügbar. Es besteht keine Verbindung zu OpenAI oder Anthropic.

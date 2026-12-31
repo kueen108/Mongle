@@ -79,6 +79,7 @@ import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.Species
 import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.core.tr
+import com.kokomasoft.mongle.port.YARD
 
 @Composable
 fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, running: Boolean = true) {
@@ -146,7 +147,7 @@ fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, runn
                         CuteText(tr("그리기"), 12, maxLines = 1)
                     }
                 }
-                if (pet.trip == null) JellyButton({ m.goOut() }, tr("마실. 홈 화면으로 내보내기"), Modifier.size(66.dp, 72.dp), radius = 24.dp, padding = PaddingValues(0.dp)) {
+                if (pet.trip == null) JellyButton({ m.goOut() }, if (YARD) tr("마실. 마당으로 내보내기") else tr("마실. 홈 화면으로 내보내기"), Modifier.size(66.dp, 72.dp), radius = 24.dp, padding = PaddingValues(0.dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Canvas(Modifier.size(34.dp, 38.dp)) { drawHomeDoor(Offset(size.width / 2, size.height - 1f), size.height / 100f, 1f) }
                         CuteText(tr("마실"), 12, maxLines = 1)

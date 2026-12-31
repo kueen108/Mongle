@@ -8,18 +8,15 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.widget.RemoteViews
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.kokomasoft.mongle.R
-import com.kokomasoft.mongle.art.drawPlace
-import com.kokomasoft.mongle.art.drawPortrait
-import com.kokomasoft.mongle.art.drawStar
 import com.kokomasoft.mongle.art.picture
 import com.kokomasoft.mongle.core.PetEngine
 import com.kokomasoft.mongle.core.PetState
 import com.kokomasoft.mongle.core.RoomTheme
 import com.kokomasoft.mongle.core.tr
-import com.kokomasoft.mongle.ui.drawHomeDoor
+import com.kokomasoft.mongle.ui.drawGlance
+import com.kokomasoft.mongle.ui.glance
 
 /** 홈 화면에 사는 펫. 30분마다, 그리고 앱에서 모습이 바뀔 때 다시 그린다. */
 class PetWidget : AppWidgetProvider() {
@@ -44,16 +41,7 @@ class PetWidget : AppWidgetProvider() {
             show(context, manager, ids, saved)
         }
 
-        private fun line(p: PetState) = when {
-            RoamService.live != null -> tr("나 밖에 나왔어! 여기야!")
-            p.trip != null -> tr("{0} 여행 중", p.trip.place.label)
-            p.sleeping -> tr("쿨쿨… 음냐…")
-            p.fullness < 25f -> tr("배에서 꼬르륵…")
-            p.clean < 22f -> tr("씻고 싶어!")
-            p.joy < 28f -> tr("나랑 놀자!")
-            p.energy < 18f -> tr("하암, 졸려…")
-            else -> listOf(tr("보고 싶었어!"), tr("히히, 여기야!"), tr("오늘도 힘내!"), tr("나 여기 있어"))[Math.floorMod(p.today.hashCode() + p.events.size, 4)]
-        }
+        private fun line(p: PetState) = glance(p, RoamService.live != null)
 
         private fun wall(r: RoomTheme) = when (r) {
             RoomTheme.PEACH -> R.drawable.widget_peach
@@ -84,19 +72,6 @@ class PetWidget : AppWidgetProvider() {
             manager.updateAppWidget(ids, views)
         }
 
-        private fun portrait(p: PetState): Bitmap = picture(480, 420) {
-            val trip = p.trip
-            if (RoamService.live != null) { drawHomeDoor(Offset(240f, 392f), 3.2f, 1f); return@picture }
-            if (trip != null) {
-                val clip = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(20f, 60f, 460f, 400f, androidx.compose.ui.geometry.CornerRadius(56f))) }
-                drawContext.canvas.save()
-                drawContext.canvas.clipPath(clip)
-                drawPlace(trip.place)
-                drawPortrait(p, Offset(240f, 366f), 1.0f)
-                drawPlace(trip.place, front = true)
-                drawContext.canvas.restore()
-                drawStar(Offset(420f, 84f), 26f, androidx.compose.ui.graphics.Color(0xFFFFCB52))
-            } else drawPortrait(p, Offset(228f, 396f), if (p.species == com.kokomasoft.mongle.core.Species.BUNNY) 1.75f else 2.05f)
-        }.asAndroidBitmap()
+        private fun portrait(p: PetState): Bitmap = picture(480, 420) { drawGlance(p, RoamService.live != null) }.asAndroidBitmap()
     }
 }
