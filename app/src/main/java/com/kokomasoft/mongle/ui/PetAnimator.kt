@@ -21,9 +21,13 @@ const val BATH_LIFT = 64f
 
 enum class Spark { HEART, NOTE, CRUMB, BUBBLE, STAR, ZZZ, SWEAT }
 
+/** 음표의 색. */
+val NOTE_COLORS = listOf(0xFF8C7BD8, 0xFFFF7F93, 0xFFFFB03A, 0xFF4FB286, 0xFF4BA3E3)
+
 /** 위치 단위는 펫 좌표(몸 너비 약 160), 원점은 방석 가운데 바닥. */
 class Particle(val kind: Spark, var x: Float, var y: Float, var vx: Float, var vy: Float, val life: Float, val size: Float, val spin: Float) {
     var age = 0f
+    var tint = 0
     val alpha get() = min(1f, (life - age) / (life * 0.4f)).coerceIn(0f, 1f) * min(1f, age / 0.08f)
 }
 
@@ -53,6 +57,28 @@ class PetAnimator(private val random: Random = Random.Default) {
     /** 양옆에서 눌린 정도. 1이면 꽉 끼어 위로 길쭉해진다. */
     var pinch = 0f
     private var pinned = 0f
+    /** 볼이나 귀를 잡아 늘인 몸. */
+    val taffy = Taffy()
+
+
+    /** 부르고 있는 노래와, 어디까지 불렀는지(초). */
+    var show: Synth.Show? = null; private set
+    var showT = 0f; private set
+    private var sungNow = -1
+    /** 무대 조명. 노래하는 동안 방이 어두워지고 펫에게 빛이 모인다. */
+    var glow = 0f; private set
+    var lights = false
+    /** 보호자의 콧노래를 듣는 중이면 지금 들리는 음높이(0..1), 조용하면 음수. */
+    var hearing: Float? = null
+    private var heardHigh = 0.5f
+    /** 전주부터 센 박자. 부르고 있지 않으면 음수. */
+    val beat get() = show?.let { showT * 1000f / it.beat } ?: -1f
+    /** 친구들이 함께 부르는 부분인지. */
+    val chorus get() = show?.let { showT * 1000f >= it.chorus && showT * 1000f < it.sung.last().let { s -> s.at + s.long } } ?: false
+
+    fun sing(s: Synth.Show?) { show = s; showT = 0f; sungNow = -1; if (s != null) { clip = Clip.NONE; hopsLeft = 0; targetX = 0f } }
+    /** 실제로 소리 난 자리에 맞춘다. 조금 어긋난 것은 스르르 따라붙는다. */
+    fun hearAt(ms: Int) { val t = ms / 1000f; showT = if (abs(t - showT) > 0.12f) t else showT + (t - showT) * 0.08f }
 
     private var squash = 0f
     private var squashV = 0f
@@ -118,7 +144,7 @@ class PetAnimator(private val random: Random = Random.Default) {
         val s = random.nextFloat() * 2 - 1
         particles += when (kind) {
             Spark.HEART -> Particle(kind, px + s * 46f, py, s * 14f, -46f - random.nextFloat() * 22f, 1.5f, 8f + random.nextFloat() * 6f, s * 16f)
-            Spark.NOTE -> Particle(kind, px + s * 40f, py, s * 16f, -36f, 1.7f, 12f, s * 14f)
+            Spark.NOTE -> Particle(kind, px + s * 40f, py, s * 16f, -36f, 1.7f, 12f, s * 14f).apply { tint = if (show == null) 0 else random.nextInt(NOTE_COLORS.size) }
             Spark.CRUMB -> Particle(kind, px + s * 12f, py, s * 95f, -18f - random.nextFloat() * 26f, 0.5f, 2.2f + random.nextFloat() * 1.8f, 0f)
             Spark.BUBBLE -> Particle(kind, px + s * 30f, py + s * 14f, s * 16f, -26f - random.nextFloat() * 30f, 1.8f, 6f + random.nextFloat() * 9f, 0f)
             Spark.STAR -> Particle(kind, px + s * 70f, py - random.nextFloat() * 60f, s * 50f, -30f - random.nextFloat() * 30f, 1.0f, 8f + random.nextFloat() * 6f, s * 60f)
@@ -154,7 +180,7 @@ class PetAnimator(private val random: Random = Random.Default) {
                 earV -= hopHigh * 0.12f
                 if (hopsLeft > 0 && --hopsLeft > 0) startHop(x, hopHigh)
             }
-        } else if (abs(targetX - x) > 3f && !sleeping && !bathing && eating == null && squash < 0.06f) {
+        } else if (!taffy.active && abs(targetX - x) > 3f && !sleeping && !bathing && eating == null && squash < 0.06f) {
             val d = (targetX - x).coerceIn(-26f, 26f)
             startHop(x + d, 13f)
         }
@@ -163,6 +189,10 @@ class PetAnimator(private val random: Random = Random.Default) {
         squash += squashV * dt
         earV += (-90f * ear - 6f * earV) * dt
         ear += earV * dt
+
+        taffy.step(dt)
+        glow = ease(glow, if (lights) 1f else 0f, 3f, dt)
+        if (show != null) { showT += dt; x = ease(x, 0f, 4f, dt) }
 
         val gx = if (hopT < 1f) ((hopTo - hopFrom) / 26f).coerceIn(-1f, 1f) else gazeX
         lookX = ease(lookX, gx, 9f, dt)
@@ -207,7 +237,7 @@ class PetAnimator(private val random: Random = Random.Default) {
             nextGaze = 0.9f + random.nextFloat() * 2.6f
         }
         nextIdle -= dt
-        if (roaming || pinch > 0.3f) return
+        if (roaming || pinch > 0.3f || taffy.active || show != null || hearing != null) return
         if (nextIdle > 0f || eating != null || bathing || petting || talking || clip != Clip.NONE) return
         nextIdle = 3.2f + random.nextFloat() * 4.5f
         when (feel) {
@@ -251,6 +281,13 @@ class PetAnimator(private val random: Random = Random.Default) {
         if (petAmount > 0.35f) {
             p = p.copy(eyes = Eyes.HAPPY, mouth = Mouth.OMEGA, blush = 1f, squash = p.squash + 0.05f * petAmount, tilt = 4f * sin(time * 5f) * petAmount, armL = 0f, armR = 0f)
         }
+        hearing?.let { h ->
+            // 귀를 쫑긋하고, 들리는 음을 따라 몸이 늘었다 줄었다 한다.
+            if (h >= 0f) heardHigh = ease(heardHigh, h, 10f, dt)
+            val on = h >= 0f
+            p = p.copy(eyes = Eyes.SPARKLE, mouth = if (on) Mouth.SMALL_O else Mouth.OMEGA, mouthOpen = 0.35f, earSwing = p.earSwing - 0.5f + if (on) 0.35f * sin(time * 9f) else 0f, squash = p.squash - if (on) 0.10f * (heardHigh - 0.3f) else 0f, tilt = 5f * sin(time * 2.1f), blush = 0.9f)
+        }
+        show?.let { p = singing(it, p) }
         if (pinch > 0.02f) {
             val k = pinch.coerceIn(0f, 1.25f)
             pinned += dt
@@ -260,6 +297,11 @@ class PetAnimator(private val random: Random = Random.Default) {
             if (k > 0.35f) p = p.copy(eyes = if (calm) Eyes.HAPPY else Eyes.SQUEEZE, mouth = if (calm) Mouth.OMEGA else Mouth.PUFF, armL = if (calm) 0f else 0.55f + 0.35f * sin(time * 17f), armR = if (calm) 0f else 0.55f - 0.35f * sin(time * 17f), blush = 1f, lookX = 0f)
             if (k > 0.4f) x += (0f - x) * min(1f, 8f * dt)
         } else pinned = 0f
+        if (taffy.held) {
+            // 조금 늘어나면 어리둥절하다가, 많이 늘어나면 눈을 꼭 감고 버틴다.
+            val k = taffy.reach.coerceIn(0f, 1f)
+            p = p.copy(eyes = if (k > 0.55f) Eyes.SQUEEZE else Eyes.OPEN, blink = if (k > 0.55f) p.blink else 0f, mouth = if (k > 0.3f) Mouth.PUFF else Mouth.SMALL_O, mouthOpen = 0.3f, blush = 1f, tilt = 1.6f * sin(time * 21f) * k, armL = 0.35f * k + 0.3f * k * sin(time * 19f), armR = 0.35f * k - 0.3f * k * sin(time * 19f))
+        } else if (taffy.active) p = p.copy(eyes = Eyes.DIZZY, mouth = Mouth.OPEN, mouthOpen = 0.6f, blush = 1f)
         if (bathing) p = p.copy(eyes = if (petting) Eyes.SQUEEZE else Eyes.HAPPY, mouth = Mouth.OPEN, mouthOpen = 0.45f)
 
         eating?.let {
@@ -289,6 +331,31 @@ class PetAnimator(private val random: Random = Random.Default) {
             }
             if (t >= 1f) clip = Clip.NONE
         }
+        return p
+    }
+
+    /** 악보에 맞춰 입을 벌리고, 박자에 맞춰 몸을 흔든다. */
+    private fun singing(s: Synth.Show, from: PetPose): PetPose {
+        val ms = (showT * 1000f).toInt()
+        val b = beat; val whole = kotlin.math.floor(b); val tap = b - whole
+        // 박마다 통 하고 눌렸다가 펴진다.
+        val bob = exp(-5f * tap) * sin(tap * 9f)
+        val side = (if (whole.toInt() % 2 == 0) 1f else -1f) * sin(min(1f, tap * 1.6f) * PI.toFloat() / 2f) + (if (whole.toInt() % 2 == 0) -1f else 1f) * (1f - sin(min(1f, tap * 1.6f) * PI.toFloat() / 2f))
+        var p = from.copy(squash = from.squash + 0.07f * bob, tilt = 5.5f * side, earSwing = from.earSwing + 0.5f * side, eyes = Eyes.HAPPY, mouth = Mouth.OMEGA, blush = 1f, lookX = 0f, lookY = 0f, armL = 0f, armR = 0f)
+        val k = s.sung.indexOfLast { it.at <= ms }
+        val n = s.sung.getOrNull(k)
+        if (n == null) return p
+        if (k != sungNow) {
+            sungNow = k
+            if (ms < n.at + n.long) burst(Spark.NOTE, if (chorus) 2 else 1, x + (if (k % 2 == 0) 46f else -46f), -60f - 60f * n.high)
+        }
+        val t = (ms - n.at) / 1000f; val left = (n.at + n.long - ms) / 1000f
+        if (left > -0.04f) {
+            val open = min(1f, t / 0.06f) * min(1f, (left + 0.04f) / 0.08f).coerceAtLeast(0f)
+            val held = n.long > s.beat * 1.4f
+            val reach = if (held) min(1f, t / 0.35f) * open else 0.35f * n.high * open
+            p = p.copy(mouth = Mouth.OPEN, mouthOpen = (0.30f + 0.45f * n.high + if (held) 0.2f else 0f) * open, squash = p.squash - (0.04f + 0.13f * n.high) * open, eyes = if (held || n.high > 0.75f) Eyes.HAPPY else Eyes.OPEN, blink = 0f, armL = reach, armR = reach, lookY = -0.4f * n.high)
+        } else if (ms > s.sung.last().let { it.at + it.long }) p = p.copy(armL = 1f, armR = 1f, mouth = Mouth.OPEN, mouthOpen = 0.8f, eyes = Eyes.HAPPY)
         return p
     }
 

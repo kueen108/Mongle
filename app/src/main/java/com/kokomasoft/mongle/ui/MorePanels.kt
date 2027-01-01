@@ -73,6 +73,12 @@ private fun span(minutes: Int) = if (minutes < 60) tr("{0}분", minutes) else if
 
 @Composable
 internal fun PlayPanel(m: GameModel, pet: PetState) = Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // 함께 만드는 놀이. 점수는 없다.
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for ((glyph, text, go) in listOf(Triple(Glyph.PICTURE, tr("사진 그려 줘"), m::openEasel), Triple(Glyph.SONG, tr("노래 가르치기"), m::openSong))) JellyButton(go, text, Modifier.weight(1f).height(92.dp), Color(0xFFF3EEFF), Color(0xFFD3C6F2), 24.dp, padding = PaddingValues(8.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) { GlyphIcon(glyph, 40.dp); CuteText(text, 15, maxLines = 1) }
+        }
+    }
     Game.entries.forEach { g ->
         val best = PetEngine.best(pet, g)
         JellyButton({ m.startPlay(g) }, "${g.label}. ${g.blurb}", Modifier.fillMaxWidth().height(104.dp), Color(0xFFFFF4E8), Color(0xFFF0D3B8), 24.dp, padding = PaddingValues(12.dp)) {

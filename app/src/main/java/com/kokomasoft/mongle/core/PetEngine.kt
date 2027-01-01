@@ -116,6 +116,20 @@ object PetEngine {
         return if (line in p.events) p else p.log(line)
     }
 
+    fun canSing(s: PetState): Refusal? = busy(s)
+
+    /** 노래를 새로 배웠다. 하루에 한 번은 더 친해진다. */
+    fun learned(s: PetState, song: Song): PetState {
+        val first = s.song?.day != song.day
+        return earn(s.copy(joy = up(s.joy, 10f), song = song), if (first) 6 else 1, Trait.CUDDLY).log(tr("보호자가 흥얼거린 노래를 배워서 불렀다"))
+    }
+
+    /** 그림을 다 그려 벽에 걸었다. 하루에 한 번은 더 친해진다. */
+    fun drew(s: PetState, d: Drawing): PetState {
+        val first = s.drawings.none { it.day == d.day }
+        return earn(s.copy(joy = up(s.joy, 10f), drawings = (s.drawings + d).takeLast(Painter.KEEP)), if (first) 6 else 1, Trait.CUDDLY).log(tr("보호자가 보여 준 사진을 크레용으로 그려서 벽에 걸었다"))
+    }
+
     fun canPlay(s: PetState): Refusal? = when {
         busy(s) != null -> busy(s)
         s.energy < 14f -> Refusal.TIRED

@@ -48,6 +48,10 @@ import com.kokomasoft.mongle.core.RoomTheme
 import com.kokomasoft.mongle.core.SKIP_QUESTION
 import com.kokomasoft.mongle.core.Settings
 import com.kokomasoft.mongle.core.Sketchbook
+import com.kokomasoft.mongle.core.Songs
+import com.kokomasoft.mongle.core.Ear
+import com.kokomasoft.mongle.core.Drawing
+import com.kokomasoft.mongle.core.Painter
 import com.kokomasoft.mongle.core.Species
 import com.kokomasoft.mongle.core.Stage
 import com.kokomasoft.mongle.core.Tint
@@ -57,6 +61,7 @@ import com.kokomasoft.mongle.port.nowMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -65,10 +70,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 enum class Panel { FOOD, PLAY, CHAT, CLOSET, DIARY, ALBUM, QUEST, TRAVEL, SETTINGS, ROAM }
 
-enum class Sfx { POP, MUNCH, COIN, BUBBLE, CHIRP, SLEEP, GROW, NOPE, CATCH, OUCH, LIFE, SQUISH, DREAM }
+enum class Sfx { POP, MUNCH, COIN, BUBBLE, CHIRP, SLEEP, GROW, NOPE, CATCH, OUCH, LIFE, SQUISH, DREAM, STRETCH, BOING, SCRATCH }
 
 /** 보호자가 보여 준 사진. 화면에 잠깐 띄우고 AI에게 한 번 보낼 뿐 어디에도 저장하지 않는다. */
 class Photo(val image: ImageBitmap, val jpeg: ByteArray)
+
+/** 마이크를 열려고 했더니. */
+enum class Ears { OPEN, DENIED, BROKEN }
+
+/** 노래를 배우고 부르는 차례. */
+enum class Singing { READY, LISTEN, LEARN, SING, DONE }
 
 /** 저장, 비밀 키, 소리처럼 기기에 닿는 일은 이 인터페이스 너머에 둔다. */
 interface Device {
@@ -120,8 +131,21 @@ interface Device {
     fun motion(on: Boolean, gravity: (Float, Float) -> Unit, fold: (Float) -> Unit) {}
     /** 사진을 찍거나 고르게 한다. 그만두거나 읽지 못하면 null. */
     fun photo(camera: Boolean, done: (Photo?) -> Unit) = done(null)
+    /** 펫이 그린 그림을 액자에 넣어 공유 창에 넘긴다. */
+    fun shareDrawing(pet: PetState, art: ImageBitmap) {}
     /** AI에게 보낼 JPEG. */
     fun jpeg(image: ImageBitmap): ByteArray? = null
+    /**
+     * 마이크로 듣기 시작한다. 처음이면 허락을 구하고, 어떻게 됐는지 [ready]로 알린다. 들리는 대로 [heard]에 소리와 1초에 몇 조각인지를 준다.
+     * 둘 다 화면 스레드에서 부른다. 소리는 어디에도 남기지 않는다.
+     */
+    fun listen(heard: (FloatArray, Int) -> Unit, ready: (Ears) -> Unit) = ready(Ears.BROKEN)
+    fun hush() {}
+    /** 펫의 노래를 튼다. 사용자가 직접 부탁한 노래([aloud])는 무음 스위치를 켜 둔 iPhone에서도 들린다. 틀지 못했으면 false. */
+    fun perform(wav: ByteArray, aloud: Boolean): Boolean = false
+    /** 노래가 어디까지 왔는지(밀리초). 틀고 있지 않으면 음수. */
+    val songAt: Int get() = -1
+    fun endSong() {}
     fun now(): Long = nowMillis()
 }
 
@@ -303,7 +327,7 @@ class GameModel(
         }
     }
 
-    private fun free() = !thinking && !outside && panel != Panel.CHAT && !sketching && pet?.sleeping == false && pet?.trip == null && postcard == null && playing == null && foam == null && anim.eating == null
+    private fun free() = !thinking && !outside && panel != Panel.CHAT && !sketching && pet?.sleeping == false && pet?.trip == null && postcard == null && playing == null && foam == null && singing == null && !drawingOpen && anim.eating == null
 
     /** 먼저 건 말도 대화로 남겨야 보호자의 대꾸를 알아듣는다. */
     private fun speakFirst(r: PetReply, ai: Boolean = false) {
@@ -348,6 +372,7 @@ class GameModel(
         PetEngine.canRoam(p)?.let { refuse(it); return }
         if (!device.canRoam) { sfx(Sfx.POP); panel = Panel.ROAM; return }
         val from = spot ?: return
+        hushCroon()
         panel = null
         bubbleJob?.cancel()
         bubble = null
@@ -376,6 +401,8 @@ class GameModel(
 
     fun pause() {
         ticker?.cancel()
+        if (singing != null) closeSong()
+        hushCroon()
         device.music(false)
         device.motion(false, depth::gravity, depth::fold)
         depth.rest()
@@ -507,6 +534,8 @@ class GameModel(
         welcome -> { closeWelcome(); true }
         // 살아나는 중에 나가면 그 친구가 사라진다. 이름을 지을 때까지 기다린다.
         sketching -> { if (!bringing) closeSketch(); true }
+        singing != null -> { closeSong(); true }
+        drawingOpen -> { closeEasel(); true }
         dreaming != null -> { closeDream(); true }
         postcard != null -> { closePostcard(); true }
         hatching -> { hatching = false; true }
@@ -615,7 +644,7 @@ class GameModel(
     /** 접거나 오므려서 펫이 끼였다가 풀려난다. */
     fun squeezed(on: Boolean) {
         val p = pet ?: return
-        if (p.sleeping || p.trip != null || outside || foam != null || sketching || dreaming != null) return
+        if (p.sleeping || p.trip != null || outside || foam != null || sketching || dreaming != null || singing != null || drawingOpen) return
         if (on) {
             squeezedAt = device.now()
             sfx(Sfx.SQUISH)
@@ -627,6 +656,247 @@ class GameModel(
             playroom.cheer()
             if (!thinking) speak(PetReply(if (device.now() - squeezedAt > 4_000) tr("휴우, 책갈피가 되는 줄 알았어.") else listOf(tr("푸하! 살았다!"), tr("한 번 더 해 줘!")).random(), Mood.HAPPY), voice = false)
         }
+    }
+
+    // ---- 노래 ----
+
+    var singing by mutableStateOf<Singing?>(null); private set
+    /** 마이크를 쓸 수 없어서 안내할 말. */
+    var micTrouble by mutableStateOf<String?>(null); private set
+    /** 지금 듣고 있는 귀. 화면이 음높이를 그릴 때 읽는다. */
+    var ear: Ear? = null; private set
+    private var songJob: Job? = null
+    private var pokes = 0
+
+    fun openSong() {
+        val p = pet ?: return
+        PetEngine.canSing(p)?.let { refuse(it); return }
+        hushCroon()
+        sfx(Sfx.POP)
+        panel = null
+        micTrouble = null
+        bubbleJob?.cancel(); bubble = null; anim.talking = false
+        singing = Singing.READY
+        device.music(false)
+    }
+
+    fun closeSong() {
+        stopShow()
+        singing = null
+        ear = null
+        pet?.let { device.music(it.settings.music) }
+    }
+
+    private fun stopShow() {
+        songJob?.cancel()
+        device.hush()
+        device.endSong()
+        anim.hearing = null
+        anim.sing(null)
+        anim.lights = false
+    }
+
+    /** 보호자의 콧노래를 듣는다. */
+    fun listenSong() {
+        stopShow()
+        micTrouble = null
+        ear = null
+        singing = Singing.READY
+        device.listen({ sound, rate -> hear(sound, rate) }) { how ->
+            when {
+                singing != Singing.READY -> device.hush()
+                how == Ears.OPEN -> { singing = Singing.LISTEN; anim.hearing = -1f }
+                else -> { micTrouble = if (how == Ears.DENIED) tr("마이크를 허락해 주면 들을 수 있어요. 폰 설정에서 몽글의 마이크를 켜 주세요.") else tr("지금은 마이크를 쓸 수 없어요. 잠시 뒤에 다시 해 주세요."); sfx(Sfx.NOPE) }
+            }
+        }
+    }
+
+    private fun hear(sound: FloatArray, rate: Int) {
+        if (singing != Singing.LISTEN) return
+        val e = ear ?: Ear(rate).also { ear = it }
+        e.feed(sound)
+        val now = e.heard.takeLast(5).mapNotNull { it.note }
+        anim.hearing = if (now.size < 3) -1f else ((now.average().toFloat() - 45f) / 32f).coerceIn(0f, 1f)
+        val all = e.heard.size * Ear.HOP
+        // 부르고 나서 조용해지면 다 부른 것이다.
+        if (e.voiced > 1.5f && e.quiet > 1.7f || all > 22f || e.voiced < 0.3f && all > 9f) heardAll()
+    }
+
+    /** 다 불렀다. 들은 소리를 악보로 옮기고 펫이 부를 노래를 만든다. */
+    fun heardAll() {
+        if (singing != Singing.LISTEN) return
+        val p = pet ?: return
+        val e = ear
+        device.hush()
+        anim.hearing = null
+        val song = e?.let { Songs.write(it.heard, day(device.now())) }
+        ear = null
+        if (song == null) {
+            singing = Singing.READY
+            sfx(Sfx.NOPE)
+            micTrouble = tr("잘 못 들었어요. 폰 가까이에서 \"나나나\" 하고 또렷하게 불러 주세요.")
+            return
+        }
+        update(PetEngine.learned(p, song))
+        sing()
+    }
+
+    /** 배운 노래를 친구들과 함께 부른다. */
+    fun sing() {
+        val p = pet ?: return
+        val song = p.song ?: return
+        stopShow()
+        micTrouble = null
+        singing = Singing.LEARN
+        songJob = scope.launch {
+            val show = withContext(Dispatchers.Default) { Synth.perform(song, p.voice(), p.buddies.filter { it.out }.map { it.nature }) }
+            // 생각에 잠겼다가 부르기 시작한다.
+            delay(500)
+            anim.lights = true
+            delay(700)
+            if (!device.perform(show.wav, true)) { stopShow(); singing = Singing.READY; micTrouble = tr("지금은 노래를 틀 수 없어요."); return@launch }
+            singing = Singing.SING
+            anim.sing(show)
+            follow()
+            anim.sing(null)
+            anim.celebrate()
+            playroom.cheer()
+            singing = Singing.DONE
+            delay(1_600)
+            anim.lights = false
+        }
+    }
+
+    private suspend fun follow() {
+        while (true) { val at = device.songAt; if (at < 0) break; anim.hearAt(at); delay(50) }
+    }
+
+    private var croonJob: Job? = null
+
+    private fun croon(): Boolean {
+        val p = pet ?: return false
+        val song = p.song ?: return false
+        if (!p.settings.sound || croonJob?.isActive == true) return croonJob?.isActive == true
+        croonJob = scope.launch {
+            val show = withContext(Dispatchers.Default) { Synth.croon(song, p.voice()) }
+            if (!free() || !device.perform(show.wav, false)) return@launch
+            anim.sing(show)
+            try { follow() } finally { anim.sing(null) }
+            if (free() && bubble == null) speak(PetReply(listOf(tr("이 노래, 네가 가르쳐 줬지!"), tr("자꾸 생각나는 노래야.")).random(), Mood.HAPPY))
+        }
+        return true
+    }
+
+    private fun hushCroon() { if (croonJob?.isActive == true) { croonJob?.cancel(); device.endSong(); anim.sing(null) } }
+
+    // ---- 펫이 그린 그림 ----
+
+    var drawingOpen by mutableStateOf(false); private set
+    /** 이젤에 놓인 그림. 아직 한 장도 없으면 null. */
+    var easel by mutableStateOf<Drawing?>(null); private set
+    /** 지금 그리는 중인지. 벽에 걸린 그림을 볼 때는 false. */
+    var painting by mutableStateOf(false); private set
+    /** 사진을 들여다보며 무엇부터 그릴지 생각하는 중. */
+    var sketchingPhoto by mutableStateOf(false); private set
+    private var paintJob: Job? = null
+
+    /** 벽의 액자를 눌렀다. */
+    fun openEasel() {
+        val p = pet ?: return
+        PetEngine.canSing(p)?.let { refuse(it); return }
+        hushCroon()
+        sfx(Sfx.POP)
+        panel = null
+        bubbleJob?.cancel(); bubble = null; anim.talking = false
+        easel = p.drawings.lastOrNull()
+        painting = false
+        drawingOpen = true
+    }
+
+    fun closeEasel() {
+        paintJob?.cancel()
+        // 그리다 말고 나가도 그림은 마저 그려서 걸어 둔다.
+        if (painting) painted()
+        drawingOpen = false; sketchingPhoto = false; easel = null
+    }
+
+    fun paint(camera: Boolean) {
+        if (sketchingPhoto || painting) return
+        device.photo(camera) { shown ->
+            if (shown == null || !drawingOpen) return@photo
+            easel = null
+            sketchingPhoto = true
+            paintJob = scope.launch {
+                val d = withContext(Dispatchers.Default) {
+                    val im = shown.image
+                    val px = IntArray(im.width * im.height)
+                    im.readPixels(px)
+                    Painter.paint(px, im.width, im.height, day(device.now()))
+                }
+                delay(900)
+                painting = true
+                easel = d
+                sketchingPhoto = false
+            }
+        }
+    }
+
+    /** 마지막 획까지 그었다. */
+    fun painted() {
+        val p = pet ?: return
+        val d = easel ?: return
+        if (!painting) return
+        painting = false
+        update(PetEngine.drew(p, d))
+        sfx(Sfx.GROW)
+    }
+
+    fun nextDrawing() {
+        val all = pet?.drawings.orEmpty()
+        if (all.isEmpty()) return
+        val i = all.indexOf(easel)
+        painting = false
+        easel = all[if (i <= 0) all.lastIndex else i - 1]
+        sfx(Sfx.POP)
+    }
+
+    fun takeDown() {
+        val p = pet ?: return
+        val d = easel ?: return
+        val left = p.drawings - d
+        update(p.copy(drawings = left))
+        easel = left.lastOrNull()
+        sfx(Sfx.POP)
+        tell(tr("그림을 떼었어요."))
+    }
+
+    fun shareDrawing(image: ImageBitmap) { pet?.let { device.shareDrawing(it, image) } }
+
+    // ---- 늘어나는 볼 ----
+
+    private var notch = 0
+
+    /** 볼을 잡아당기는 동안 [reach]만큼 늘어났다. 놓으면 null. */
+    fun pulled(reach: Float?, most: Float) {
+        val p = pet ?: return
+        val quiet = thinking || stirring || panel != null || singing != null || drawingOpen
+        if (reach != null) {
+            val n = (reach * 4f).toInt()
+            if (n > notch) {
+                sfx(Sfx.STRETCH)
+                if (notch == 0 && !quiet) speak(PetReply(listOf(tr("으에에에…"), tr("느러난다아아…"), tr("내 보오올…!")).random(), Mood.EXCITED), voice = false)
+            }
+            notch = maxOf(notch, n)
+            return
+        }
+        notch = 0
+        if (most < 0.22f) return
+        sfx(Sfx.BOING)
+        anim.bump(1.5f + most * 2.5f)
+        anim.burst(Spark.STAR, 3 + (most * 5).toInt(), anim.x, -70f)
+        if (most > 0.6f) playroom.cheer()
+        stroke()
+        if (!quiet && !p.sleeping) speak(PetReply(if (most > 0.7f) listOf(tr("뽀잉! 나 지금 하늘까지 늘어났어?"), tr("헤헤, 나 사실 떡인가 봐.")).random() else listOf(tr("뽀잉!"), tr("말랑말랑하지?"), tr("반대쪽도 해 줘!")).random(), Mood.HAPPY), voice = false)
     }
 
     // ---- 꿈 ----
@@ -702,6 +972,7 @@ class GameModel(
     }
 
     fun toggleSleep() {
+        hushCroon()
         val p = pet ?: return
         panel = null
         if (p.sleeping) {
@@ -868,7 +1139,9 @@ class GameModel(
         val p = pet ?: return
         anim.poke()
         sfx(Sfx.POP)
-        if (!p.sleeping && !thinking && bubble == null && panel == null && foam == null && !stirring) {
+        if (!p.sleeping && !thinking && bubble == null && panel == null && foam == null && singing == null && !stirring) {
+            // 배운 노래가 문득 떠오르면 콧노래를 흥얼거린다.
+            if (p.song != null && p.mood != Mood.SAD && p.mood != Mood.SULKY && p.mood != Mood.SLEEPY && ++pokes % 4 == 0 && croon()) return
             // 배고프거나 지쳤을 때는 준비한 말보다 몸이 먼저다.
             val urgent = p.mood == Mood.SAD || p.mood == Mood.SLEEPY || p.mood == Mood.SULKY
             val r = if (urgent) local.greet(p, 0f) else ready { it.inside to it.copy(inside = it.inside.drop(1)) }?.let { PetReply(it, Mood.CURIOUS, listOf(Act.WIGGLE, Act.NOD, Act.HOP).random()) } ?: local.smallTalk(p)

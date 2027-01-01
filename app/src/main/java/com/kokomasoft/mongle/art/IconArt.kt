@@ -20,7 +20,7 @@ import com.kokomasoft.mongle.core.Food
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class Glyph { FOOD, PLAY, BATH, SLEEP, SUN, CHAT, CLOSET, DIARY, GEAR, COIN, HEART, SMILE, DROP, BOLT, SEND, CLOSE, CHECK, BURR, ALBUM, QUEST, TRAVEL, FLAG, LOCK, SHARE, CRAYON, CAMERA, PICTURE }
+enum class Glyph { FOOD, PLAY, BATH, SLEEP, SUN, CHAT, CLOSET, DIARY, GEAR, COIN, HEART, SMILE, DROP, BOLT, SEND, CLOSE, CHECK, BURR, ALBUM, QUEST, TRAVEL, FLAG, LOCK, SHARE, CRAYON, CAMERA, PICTURE, SONG, STOP }
 
 private fun pen(w: Float) = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)
 private fun DrawScope.ink(p: Path, fill: Color, line: Color, w: Float = 3.2f) { drawPath(p, fill); drawPath(p, line, style = pen(w)) }
@@ -71,6 +71,13 @@ fun DrawScope.drawGlyph(g: Glyph, center: Offset, s: Float, tint: Color = InkBro
                     drawRect(Color.White.copy(alpha = 0.8f), Offset(-5f, -12f), Size(10f, 10f))
                 }
             }
+            Glyph.SONG -> {
+                val l = Color(0xFF6E5DB8); val f = Color(0xFFB9A8F2)
+                drawPath(Path().apply { moveTo(-8f, 12f); lineTo(-8f, -12f); lineTo(14f, -17f); lineTo(14f, 7f) }, l, style = pen(4.4f))
+                drawLine(l, Offset(-8f, -5f), Offset(14f, -10f), 4.4f, StrokeCap.Round)
+                for (o in listOf(Offset(-12.5f, 13f), Offset(9.5f, 8f))) rotate(-18f, o) { ink(oval(o.x, o.y, 6.6f, 5.2f), f, l) }
+            }
+            Glyph.STOP -> { drawRoundRect(Color(0xFFC75468), Offset(-13f, -13f), Size(26f, 26f), CornerRadius(7f)); drawRoundRect(Color(0xFFFF9FAE), Offset(-10f, -10f), Size(20f, 20f), CornerRadius(4.5f)) }
             Glyph.CAMERA -> {
                 val l = Color(0xFF7A6BB8)
                 drawRoundRect(l, Offset(-9f, -18f), Size(18f, 12f), CornerRadius(5f))

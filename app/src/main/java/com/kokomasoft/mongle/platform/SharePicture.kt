@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.inset
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import com.kokomasoft.mongle.R
+import com.kokomasoft.mongle.art.drawFramed
 import com.kokomasoft.mongle.art.drawPortrait
 import com.kokomasoft.mongle.art.drawPostcard
 import com.kokomasoft.mongle.art.drawStar
@@ -38,8 +40,8 @@ import java.io.File
 object SharePicture {
     private const val W = 1080
 
-    fun make(context: Context, pet: PetState, card: Postcard?): Intent {
-        val image = paint(context, pet, card)
+    fun make(context: Context, pet: PetState, card: Postcard?, art: ImageBitmap? = null): Intent {
+        val image = paint(context, pet, card, art)
         val dir = File(context.cacheDir, "share").apply { mkdirs() }
         val file = File(dir, "mongle.png")
         file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -49,7 +51,7 @@ object SharePicture {
         return Intent.createChooser(send, null)
     }
 
-    private fun paint(context: Context, pet: PetState, card: Postcard?): Bitmap {
+    private fun paint(context: Context, pet: PetState, card: Postcard?, art: ImageBitmap?): Bitmap {
         val h = if (card != null) 1180 else 1350
         val frame = Path().apply { addRoundRect(RoundRect(90f, 90f, 990f, if (card != null) 690f else 990f, CornerRadius(36f))) }
         val base = picture(W, h) {
@@ -58,6 +60,7 @@ object SharePicture {
             drawRoundRect(Color.White, Offset(50f, 50f), Size(980f, h - 160f), CornerRadius(60f))
             clipPath(frame) {
                 if (card != null) inset(90f, 90f, 90f, h - 690f) { drawPostcard(card) }
+                else if (art != null) drawFramed(art)
                 else inset(90f, 90f, 90f, h - 990f) {
                     drawSky(2f)
                     for ((x, y, r) in listOf(Triple(0.12f, 0.20f, 34f), Triple(0.88f, 0.14f, 44f), Triple(0.80f, 0.46f, 26f), Triple(0.16f, 0.52f, 28f))) drawStar(Offset(size.width * x, size.height * y), r, Color(0xFFFFE27A))
@@ -80,7 +83,7 @@ object SharePicture {
             text(card.text, 56f, ink, 795f, 2)
             text("- ${card.name}", 48f, soft, 945f, 1, Layout.Alignment.ALIGN_OPPOSITE)
         } else {
-            text(pet.name, 88f, ink, 1015f, 1, Layout.Alignment.ALIGN_CENTER)
+            text(if (art != null) tr("{0}의 그림", pet.name) else pet.name, if (art != null) 68f else 88f, ink, 1015f, 1, Layout.Alignment.ALIGN_CENTER)
             text(pet.form?.let { "${it.label} · ${it.blurb}" } ?: "${pet.species.label} · ${pet.stage.label}", 42f, soft, 1135f, 1, Layout.Alignment.ALIGN_CENTER)
         }
         text(tr("몽글에서 키우는 중"), 34f, soft, h - 78f, 1, Layout.Alignment.ALIGN_CENTER)

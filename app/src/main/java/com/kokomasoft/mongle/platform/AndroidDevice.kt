@@ -17,6 +17,7 @@ import com.kokomasoft.mongle.core.Postcard
 import com.kokomasoft.mongle.core.Reports
 import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.ui.Device
+import com.kokomasoft.mongle.ui.Ears
 import com.kokomasoft.mongle.core.tr
 import com.kokomasoft.mongle.ui.Photo
 import com.kokomasoft.mongle.ui.Sfx
@@ -84,6 +85,11 @@ class AndroidDevice(private val context: Context) : Device {
 
     override fun share(pet: PetState, card: Postcard?) = io.execute {
         val send = SharePicture.make(context, pet, card)
+        main.post { sendTo(send) }
+    }
+
+    override fun shareDrawing(pet: PetState, art: ImageBitmap) = io.execute {
+        val send = SharePicture.make(context, pet, null, art)
         main.post { sendTo(send) }
     }
 
@@ -162,6 +168,17 @@ class AndroidDevice(private val context: Context) : Device {
 
     override fun jpeg(image: ImageBitmap) = Snap.jpeg(image)
 
+    private val mic = Mic()
+    private val stage = Stage(context)
+    /** 마이크를 써도 되는지 물어본다. 이미 허락했으면 바로 true. */
+    var askMic: ((Boolean) -> Unit) -> Unit = { it(false) }
+
+    override fun listen(heard: (FloatArray, Int) -> Unit, ready: (Ears) -> Unit) = askMic { ok -> ready(if (!ok) Ears.DENIED else if (mic.listen(heard)) Ears.OPEN else Ears.BROKEN) }
+    override fun hush() = mic.hush()
+    override fun perform(wav: ByteArray, aloud: Boolean) = stage.play(wav)
+    override val songAt get() = stage.at
+    override fun endSong() = stage.stop()
+
     private val reports = File(context.filesDir, "reports.jsonl")
 
     /** 먼저 적어 두고 보낸다. 못 보낸 것은 다음에 앱을 열 때 다시 보낸다. */
@@ -183,6 +200,8 @@ class AndroidDevice(private val context: Context) : Device {
     fun sendLeftReports() = io.execute { sendReports() }
 
     fun release() {
+        mic.hush()
+        stage.stop()
         motion.stop()
         tune.release()
         io.shutdown()

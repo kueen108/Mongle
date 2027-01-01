@@ -3,11 +3,10 @@
 package com.kokomasoft.mongle.platform
 
 import com.kokomasoft.mongle.core.PetState
-import com.kokomasoft.mongle.core.Species
-import com.kokomasoft.mongle.core.Stage
 import com.kokomasoft.mongle.port.data
 import com.kokomasoft.mongle.ui.Sfx
 import com.kokomasoft.mongle.ui.Synth
+import com.kokomasoft.mongle.ui.voice
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.AVFAudio.AVAudioPlayer
@@ -46,22 +45,17 @@ class Sounds {
 
     private fun player(wav: ByteArray) = AVAudioPlayer(data = wav.data(), error = null).takeIf { it.prepareToPlay() }
 
-    /** 목소리는 종과 나이에 따라 높낮이가 다르다. Android의 Sounds와 같은 값이어야 한다. */
-    private fun pitch(sound: Sfx, s: PetState): Float {
-        if (sound != Sfx.CHIRP) return 1f
-        val kind = when (s.species) { Species.CAT -> 1.05f; Species.BUNNY -> 1.18f; Species.BEAR -> 0.78f; Species.DINO -> 0.9f }
-        return kind * when (s.stage) { Stage.EGG, Stage.BABY -> 1.22f; Stage.CHILD -> 1.08f; Stage.ADULT -> 0.96f }
-    }
+    private fun pitch(sound: Sfx, s: PetState) = if (sound == Sfx.CHIRP) s.voice() else 1f
 
     private val light = UIImpactFeedbackGenerator(UIImpactFeedbackStyle.UIImpactFeedbackStyleLight)
     private val soft = UIImpactFeedbackGenerator(UIImpactFeedbackStyle.UIImpactFeedbackStyleSoft)
     private val firm = UIImpactFeedbackGenerator(UIImpactFeedbackStyle.UIImpactFeedbackStyleMedium)
 
     private fun buzz(sound: Sfx) = when (sound) {
-        Sfx.POP, Sfx.CATCH, Sfx.BUBBLE -> light.impactOccurred()
-        Sfx.COIN, Sfx.GROW, Sfx.LIFE, Sfx.SQUISH -> soft.impactOccurred()
+        Sfx.POP, Sfx.CATCH, Sfx.BUBBLE, Sfx.STRETCH -> light.impactOccurred()
+        Sfx.COIN, Sfx.GROW, Sfx.LIFE, Sfx.SQUISH, Sfx.BOING -> soft.impactOccurred()
         Sfx.OUCH, Sfx.NOPE -> firm.impactOccurred()
-        Sfx.MUNCH, Sfx.CHIRP, Sfx.SLEEP, Sfx.DREAM -> Unit
+        Sfx.MUNCH, Sfx.CHIRP, Sfx.SLEEP, Sfx.DREAM, Sfx.SCRATCH -> Unit
     }
 }
 

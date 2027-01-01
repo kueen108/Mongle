@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +51,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
@@ -69,6 +71,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.kokomasoft.mongle.art.DayPhase
 import com.kokomasoft.mongle.art.Glyph
+import com.kokomasoft.mongle.art.Paper
 import com.kokomasoft.mongle.art.STAND_AT
 import com.kokomasoft.mongle.art.Season
 import com.kokomasoft.mongle.art.drawGlyph
@@ -80,6 +83,8 @@ import com.kokomasoft.mongle.core.Species
 import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.core.tr
 import com.kokomasoft.mongle.port.YARD
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, running: Boolean = true) {
@@ -87,12 +92,15 @@ fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, runn
     val bottom = insets.calculateBottomPadding()
     BoxWithConstraints(Modifier.fillMaxSize().background(roomColors(pet.room).floorBottom)) {
         // 키보드가 올라오면 방 전체를 밀어 올려 펫이 늘 보이게 한다.
-        val raised = if (m.panel == Panel.CLOSET) maxHeight * 0.28f else minOf(ime, maxHeight * 0.28f)
+        val raised = if (m.panel == Panel.CLOSET) maxHeight * 0.28f else if (m.singing != null) maxHeight * 0.16f else minOf(ime, maxHeight * 0.28f)
         val lift by animateDpAsState(raised)
+        // 액자에 들어갈 작은 그림. 그리는 데 잠깐 걸려서 화면 밖에서 그려 온다.
+        val latest = pet.drawings.lastOrNull()
+        val hung by produceState<ImageBitmap?>(null, latest) { value = latest?.let { d -> withContext(Dispatchers.Default) { Paper(d, 320).finish() } } }
         PetStage(
             pet, m.anim, DayPhase.of(m.hour), m.foam,
             onStroke = m::stroke, onPoke = m::poke, onPoop = m::poop, onScrub = m::scrub, onVisitor = m::greetVisitor, season = Season.of(m.month), away = m.outside,
-            onSqueeze = m::squeezed, onBuddy = m::touchBuddy, room = m.playroom, depth = m.depth,
+            onSqueeze = m::squeezed, onBuddy = m::touchBuddy, onPull = m::pulled, onFrame = m::openEasel, hung = hung, room = m.playroom, depth = m.depth,
             modifier = Modifier.fillMaxSize().offset { IntOffset(0, -lift.roundToPx()) }, running = running,
         )
 
@@ -131,7 +139,10 @@ fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, runn
 
         pet.trip?.let { AwayCard(m, pet, it, Modifier.align(Alignment.Center).padding(horizontal = 34.dp)) }
 
-        if (m.foam == null) {
+        if (m.singing != null) {
+            JellyButton(m::closeSong, tr("닫기"), Modifier.align(Alignment.TopEnd).padding(top = top + 10.dp, end = 14.dp + LocalAside.current).size(52.dp), radius = 26.dp, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.CLOSE, 24.dp, tint = Tone.Soft) }
+            SongBar(m, pet, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 12.dp))
+        } else if (m.foam == null) {
             if (m.panel != Panel.CHAT || raised < 40.dp) Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp + LocalAside.current, top = top + 10.dp)) {
                 TopBar(m, pet)
                 if (raised < 40.dp) {
@@ -156,6 +167,7 @@ fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, runn
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     SideButton(Glyph.QUEST, tr("할 일"), badge = pet.quests.count { PetEngine.ready(pet, it) }) { m.open(Panel.QUEST) }
+                    SideButton(Glyph.SONG, tr("노래")) { m.openSong() }
                     SideButton(Glyph.TRAVEL, tr("여행")) { m.open(Panel.TRAVEL) }
                     SideButton(Glyph.ALBUM, tr("도감")) { m.open(Panel.ALBUM) }
                     SideButton(Glyph.DIARY, tr("일기")) { m.open(Panel.DIARY) }
@@ -243,7 +255,7 @@ private fun Gauge(g: Glyph, label: String, value: Float, color: Color, modifier:
 
 @Composable
 private fun SideButton(g: Glyph, label: String, badge: Int = 0, onClick: () -> Unit) = Box {
-    JellyButton(onClick, if (badge > 0) tr("{0}, 받을 보상 {1}개", label, badge) else label, Modifier.size(58.dp), radius = 22.dp, padding = PaddingValues(0.dp)) {
+    JellyButton(onClick, if (badge > 0) tr("{0}, 받을 보상 {1}개", label, badge) else label, Modifier.size(56.dp, 58.dp), radius = 22.dp, padding = PaddingValues(0.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             GlyphIcon(g, 28.dp)
             CuteText(label, 11, Tone.Soft, maxLines = 1)

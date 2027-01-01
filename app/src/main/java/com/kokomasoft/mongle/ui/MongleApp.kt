@@ -68,13 +68,14 @@ fun MongleApp(m: GameModel, font: FontFamily, insets: PaddingValues, ime: Dp, ru
             val card = m.postcard
             val spill = ((maxWidth - maxHeight * 0.62f) / 2).coerceAtLeast(0.dp)
             // 방과 스케치북과 꿈은 화면 끝까지 스스로 채운다.
-            val open = pet != null && !m.hatching && (m.sketching || m.dreaming != null || m.playing == null && card == null && grown == null)
+            val open = pet != null && !m.hatching && (m.sketching || m.drawingOpen || m.dreaming != null || m.playing == null && card == null && grown == null)
             val aside = (insets.calculateRightPadding(LayoutDirection.Ltr) - spill).coerceAtLeast(0.dp)
             CompositionLocalProvider(LocalSpill provides spill, LocalAside provides aside) { Box(Modifier.fillMaxHeight().widthIn(max = maxHeight * 0.62f).then(if (open) Modifier else Modifier.clipToBounds())) {
                 when {
                     !m.loaded -> Unit
                     pet == null || m.hatching -> OnboardScreen(m, insets, ime, running = running)
                     m.sketching -> SketchScreen(m, pet, insets, ime, running)
+                    m.drawingOpen -> PaintScreen(m, pet, insets, running)
                     m.dreaming != null -> key(m.dreaming!!.day) { DreamScreen(m, pet, m.dreaming!!, insets, running) }
                     m.playing != null -> key(m.playing, pet.bests) { GameScreen(m, pet, m.playing!!, insets, running) }
                     card != null -> PostcardScreen(card, m::closePostcard, { m.share(card) }, insets)

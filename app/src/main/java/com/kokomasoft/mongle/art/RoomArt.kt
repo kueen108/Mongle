@@ -6,6 +6,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -89,8 +91,8 @@ fun DrawScope.drawRoom(theme: RoomTheme, phase: DayPhase, dark: Boolean, season:
     if (phase == DayPhase.SUNSET) drawRect(Color(0x14FF7A3C), size = size)
 }
 
-/** [peek]는 창밖 풍경이 벽보다 더 밀리는 만큼, [spill]은 펼친 폰에서 벽과 바닥이 양옆으로 더 이어지는 너비. */
-fun DrawScope.drawRoom(layer: RoomLayer, theme: RoomTheme, phase: DayPhase, dark: Boolean, season: Season, peek: Offset = Offset.Zero, spill: Float = 0f) {
+/** [peek]는 창밖 풍경이 벽보다 더 밀리는 만큼, [spill]은 펼친 폰에서 벽과 바닥이 양옆으로 더 이어지는 너비, [hung]은 액자에 건 펫의 그림. */
+fun DrawScope.drawRoom(layer: RoomLayer, theme: RoomTheme, phase: DayPhase, dark: Boolean, season: Season, peek: Offset = Offset.Zero, spill: Float = 0f, hung: ImageBitmap? = null) {
     val c = roomColors(theme)
     val w = size.width
     val h = size.height
@@ -108,7 +110,7 @@ fun DrawScope.drawRoom(layer: RoomLayer, theme: RoomTheme, phase: DayPhase, dark
             when (layer) {
                 RoomLayer.VIEW -> drawView(Offset(130f, f - 268f), phase, season, peek)
                 RoomLayer.WINDOW -> drawWindow(Offset(130f, f - 268f), c)
-                RoomLayer.SHELF -> drawShelf(Offset(314f, f - 160f), c)
+                RoomLayer.SHELF -> drawShelf(Offset(314f, f - 160f), c, hung)
                 RoomLayer.LEFT -> drawPottedPlant(Offset(45f, f + 34f))
                 RoomLayer.RIGHT -> drawLamp(Offset(356f, f + 26f), c, lit = phase == DayPhase.NIGHT && !dark)
                 else -> { drawRug(Offset(200f, rugY), c); drawToys(Offset(104f, rugY + 66f), Offset(300f, rugY + 68f)) }
@@ -278,12 +280,33 @@ internal fun DrawScope.cloud(o: Offset, k: Float, c: Color) {
     drawPath(Path.combine(androidx.compose.ui.graphics.PathOperation.Union, Path.combine(androidx.compose.ui.graphics.PathOperation.Union, p, b), d), c)
 }
 
-private fun DrawScope.drawShelf(o: Offset, c: RoomColors) = translate(o.x, o.y) {
+/** 방의 액자가 걸린 자리. 바닥선([FLOOR_AT])의 가운데 x가 200인 400 너비 좌표에서 [floor]는 바닥의 y. */
+fun frameSpot(floor: Float, hung: ImageBitmap?): Rect {
+    val (w, h) = frameSize(hung)
+    return Rect(Offset(315f - w / 2, floor - 160f - 50f - h), Size(w, h))
+}
+
+/** 그림을 걸면 그림 모양에 맞춰 액자가 커진다. */
+private fun frameSize(hung: ImageBitmap?): Size {
+    if (hung == null) return Size(74f, 62f)
+    val k = 80f / maxOf(hung.width, hung.height)
+    return Size(hung.width * k + 16f, hung.height * k + 16f)
+}
+
+private fun DrawScope.drawShelf(o: Offset, c: RoomColors, hung: ImageBitmap?) = translate(o.x, o.y) {
     // 액자
-    drawRoundRect(c.woodLine, Offset(-36f, -112f), Size(74f, 62f), CornerRadius(12f))
-    drawRoundRect(c.wood, Offset(-33f, -109f), Size(68f, 56f), CornerRadius(9.5f))
-    drawRoundRect(Color(0xFFFFFBF3), Offset(-27f, -103f), Size(56f, 44f), CornerRadius(6f))
-    drawHeart(Offset(1f, -81f), 12f, Color(0xFFFFA0AC))
+    val s = frameSize(hung)
+    val at = Offset(1f - s.width / 2, -50f - s.height)
+    drawRoundRect(c.woodLine, at, s, CornerRadius(12f))
+    drawRoundRect(c.wood, at + Offset(3f, 3f), Size(s.width - 6f, s.height - 6f), CornerRadius(9.5f))
+    if (hung == null) {
+        drawRoundRect(Color(0xFFFFFBF3), at + Offset(9f, 9f), Size(s.width - 18f, s.height - 18f), CornerRadius(6f))
+        drawHeart(Offset(1f, -81f), 12f, Color(0xFFFFA0AC))
+    } else {
+        val room = Size(s.width - 16f, s.height - 16f)
+        withTransform({ translate(at.x + 8f, at.y + 8f); scale(room.width / hung.width, room.height / hung.height, Offset.Zero) }) { drawImage(hung, filterQuality = FilterQuality.High) }
+        drawRect(c.woodLine, at + Offset(8f, 8f), room, style = outlined(1.6f))
+    }
     // 선반 위 소품
     val books = listOf(Triple(-48f, 34f, Color(0xFF9CCBE8)), Triple(-35f, 40f, Color(0xFFFFC978)), Triple(-22f, 31f, Color(0xFFF59CA9)))
     for ((x, bh, col) in books) {

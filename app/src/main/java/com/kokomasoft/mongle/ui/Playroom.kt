@@ -8,6 +8,7 @@ import com.kokomasoft.mongle.core.Buddy
 import com.kokomasoft.mongle.core.Nature
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sign
@@ -43,6 +44,9 @@ class Sprite(val buddy: Buddy, private val random: Random = Random.Default) {
 
     val height get() = (body.height + BUDDY_LEG) * scale
     private val quick get() = when (buddy.nature) { Nature.ZIPPY -> 150f; Nature.ROLLY -> 95f; Nature.BOUNCY -> 70f; Nature.SWAYING -> 46f; Nature.WIGGLY -> 32f }
+    /** 노래의 박자. 음수면 노래가 없다. [chant]면 함께 부른다. */
+    var groove = -1f
+    var chant = false
     /** 다리를 접고 몸으로 구른다. */
     private val rolling get() = buddy.nature == Nature.ROLLY && mode == Mode.WALK
 
@@ -52,8 +56,8 @@ class Sprite(val buddy: Buddy, private val random: Random = Random.Default) {
         wave = when { mode == Mode.DANCE -> 1f; mode == Mode.HELD -> 0.8f; buddy.nature == Nature.SWAYING -> 0.6f; buddy.nature == Nature.WIGGLY && mode == Mode.WALK -> 1f; else -> 0.15f },
         time = time, lift = up / scale, spin = spin, step = step,
         lookX = lookX, lookY = lookY, blink = if (blink < 1f) sin(blink * PI.toFloat()) else 0f,
-        eyes = when { mode == Mode.NAP -> Eyes.CLOSED; dizzy > 0f -> Eyes.DIZZY; mode == Mode.HELD || joy > 0f || mode == Mode.DANCE -> Eyes.HAPPY; else -> Eyes.OPEN },
-        mouthOpen = if (mode == Mode.HELD || mode == Mode.AIR) 0.9f else if (joy > 0f || mode == Mode.DANCE) 0.5f + 0.4f * sin(time * 9f) else 0f,
+        eyes = when { mode == Mode.NAP -> Eyes.CLOSED; dizzy > 0f -> Eyes.DIZZY; mode == Mode.HELD || joy > 0f || mode == Mode.DANCE && !(chant && sin(time * 1.3f) > 0f) -> Eyes.HAPPY; else -> Eyes.OPEN },
+        mouthOpen = if (mode == Mode.HELD || mode == Mode.AIR) 0.9f else if (groove >= 0f) (if (chant) 0.35f + 0.5f * abs(sin(groove * PI.toFloat())) else 0f) else if (joy > 0f || mode == Mode.DANCE) 0.5f + 0.4f * sin(time * 9f) else 0f,
         arms = if (mode == Mode.HELD || mode == Mode.AIR || mode == Mode.DANCE || joy > 0f || mode == Mode.ON_HEAD) 1f else 0f,
         legs = if (rolling) 0f else 1f,
     )
@@ -105,6 +109,18 @@ class Sprite(val buddy: Buddy, private val random: Random = Random.Default) {
         time += dt
         joy -= dt; dizzy -= dt
         val before = vx
+        if (groove >= 0f && (mode == Mode.IDLE || mode == Mode.WALK || mode == Mode.DANCE)) {
+            // 생김새대로 박자를 탄다.
+            enter(Mode.DANCE, 0.3f); vx = 0f
+            val b = groove; val s = sin(b * PI.toFloat())
+            when (buddy.nature) {
+                Nature.BOUNCY -> up = abs(s) * 26f
+                Nature.ZIPPY -> { up = abs(sin(b * 2f * PI.toFloat())) * 11f; step = b * 6.28f }
+                Nature.ROLLY -> { up = abs(s) * 7f; spin = 24f * sin(b * PI.toFloat() / 2f) }
+                Nature.SWAYING -> { up = abs(s) * 4f; leanV += 5f * cos(b * PI.toFloat()) * dt }
+                Nature.WIGGLY -> up = abs(sin(b * PI.toFloat() / 2f)) * 8f
+            }
+        }
         when (mode) {
             Mode.HELD -> {
                 val wx = fx; val wu = z - fy - height * 0.5f
@@ -196,6 +212,7 @@ class Playroom(private val random: Random = Random.Default) {
     fun step(dt: Float, anim: PetAnimator, petTop: Float, asleep: Boolean, busy: Boolean) {
         val petX = anim.x * PET_SCALE
         for (s in sprites) {
+            s.groove = anim.beat; s.chant = anim.chorus
             if (asleep) { s.getOff(); s.nap(true) } else s.nap(false)
             s.edge = Sprite.EDGE * (1f - 0.34f * pinch.coerceIn(0f, 1f))
             // 앞이나 뒤에 서는 친구도 펫의 머리 높이에 맞춰 앉는다.
@@ -203,7 +220,7 @@ class Playroom(private val random: Random = Random.Default) {
             if (s.thud) { s.thud = false; if (abs(s.x - petX) < 130f && !asleep) anim.bump(0.9f) }
             if (s.landedOnHead) { s.landedOnHead = false; anim.bump(2.4f); anim.burst(Spark.HEART, 3, anim.x, -110f) }
             if (s.mode == Sprite.Mode.HELD || s.mode == Sprite.Mode.AIR) anim.lookAt((s.x - petX) / 90f, (s.z - s.up - 40f + 60f) / 90f)
-            if (!s.idle || asleep) continue
+            if (!s.idle || asleep || anim.beat >= 0f) continue
             when (random.nextInt(10)) {
                 0, 1, 2, 3 -> s.go(home(s) + (random.nextFloat() - 0.5f) * 60f)
                 4 -> { s.go(-home(s) + (random.nextFloat() - 0.5f) * 40f) }

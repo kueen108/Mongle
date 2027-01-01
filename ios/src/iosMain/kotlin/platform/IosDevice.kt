@@ -16,6 +16,7 @@ import com.kokomasoft.mongle.port.Io
 import com.kokomasoft.mongle.port.data
 import com.kokomasoft.mongle.port.toBytes
 import com.kokomasoft.mongle.ui.Device
+import com.kokomasoft.mongle.ui.Ears
 import com.kokomasoft.mongle.ui.Photo
 import com.kokomasoft.mongle.ui.Sfx
 import com.kokomasoft.mongle.ui.Spot
@@ -107,6 +108,16 @@ class IosDevice(private val island: Island) : Device {
         get() = Vault.read("chatgpt")
         set(value) = Vault.write("chatgpt", value)
 
+    // ---- 노래 ----
+
+    private val mic = Mic()
+    private val stage = Stage()
+    override fun listen(heard: (FloatArray, Int) -> Unit, ready: (Ears) -> Unit) = mic.listen(heard, ready)
+    override fun hush() = mic.hush()
+    override fun perform(wav: ByteArray, aloud: Boolean) = stage.play(wav, aloud)
+    override val songAt get() = stage.at
+    override fun endSong() = stage.stop()
+
     // ---- 브라우저 ----
 
     private var signing = false
@@ -187,8 +198,11 @@ class IosDevice(private val island: Island) : Device {
         addAction(UIAlertAction.actionWithTitle(tr("알겠어요"), UIAlertActionStyleDefault, null))
     })
 
-    override fun share(pet: PetState, card: Postcard?) = aside {
-        val image = sharePicture(pet, card).image()
+    override fun share(pet: PetState, card: Postcard?) = send { sharePicture(pet, card) }
+    override fun shareDrawing(pet: PetState, art: ImageBitmap) = send { sharePicture(pet, null, art) }
+
+    private fun send(make: () -> ByteArray) = aside {
+        val image = make().image()
         onMain { if (image != null) show(UIActivityViewController(listOf(image), null)) }
     }
 

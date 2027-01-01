@@ -866,3 +866,46 @@ ChatGPT 로그인을 기다리고 있어요	ChatGPT girişi bekleniyor
 펫에게 보여 준 사진과 그린 그림도 함께 전송돼요.	Evcil hayvanına gösterdiğin fotoğraflar ve çizimlerin de gönderilir.
 마실 중에 앱을 나가면 잠금 화면과 다이내믹 아일랜드까지 따라가요.	O dışarıdayken uygulamadan çıkarsan Kilit Ekranına ve Dynamic Island'a kadar seni takip eder.
 펫에게 보여 줄 사진을 찍을 때만 카메라를 써요.	Kamera yalnızca evcil hayvanına göstermek için fotoğraf çekerken kullanılır.
+사진 그려 줘	Fotoğrafımı çiz
+노래 가르치기	Şarkı öğret
+화실	Atölye
+{0} 그림을 그리는 중	{0} resim çiziyor
+{0}의 그림	Çizen: {0}
+사진을 찬찬히 보고 있어요…	Fotoğrafa dikkatle bakıyor…
+슥슥 빨리 그리는 중!	Hızlı hızlı çiziyor!
+화면을 톡 누르면 더 빨리 그려요.	Daha hızlı çizmesi için ekrana dokun.
+사진을 보여 주면 {0} 그림으로 그려요.	Bir fotoğraf göster, {0} resmini çizsin.
+사진은 이 폰 안에서만 보고 남기지 않아요. 펫의 그림만 남아요.	Fotoğrafa yalnızca bu telefonda bakılır ve saklanmaz. Yalnızca çizim kalır.
+다른 그림 보기	Başka resme bak
+다른 그림	Başka
+그림 떼기	İndir
+노래를 가르쳐 주세요	Bana bir şarkı öğret
+아무 노래나 "나나나" 하고 흥얼거리면 {0} 따라 불러요.	Bir şarkıyı "na na na" diye mırıldan, {0} da söylesin.
+흥얼거리기	Mırıldan
+지난번 노래 듣기	Son şarkıyı dinle
+소리는 이 폰 안에서만 듣고, 녹음하거나 보내지 않아요.	Ses yalnızca bu telefonda dinlenir, kaydedilmez ve gönderilmez.
+듣고 있어요…	Dinliyorum…
+다 불렀어요	Bitti
+음을 외우고 있어요…	Ezgiyi öğreniyorum…
+그만 듣기	Durdur
+한 번 더 듣기	Tekrar dinle
+새로 부르기	Yeni mırıldan
+노래	Şarkı
+마이크를 허락해 주면 들을 수 있어요. 폰 설정에서 몽글의 마이크를 켜 주세요.	Mikrofona izin verirsen dinleyebilirim. Telefon ayarlarından Mongle için mikrofonu aç.
+지금은 마이크를 쓸 수 없어요. 잠시 뒤에 다시 해 주세요.	Mikrofon şu an kullanılamıyor. Biraz sonra tekrar dene.
+잘 못 들었어요. 폰 가까이에서 "나나나" 하고 또렷하게 불러 주세요.	Tam duyamadım. Telefona yakın, net bir şekilde "na na na" diye mırıldan.
+지금은 노래를 틀 수 없어요.	Şarkı şu an çalınamıyor.
+이 노래, 네가 가르쳐 줬지!	Bu şarkıyı bana sen öğrettin!
+자꾸 생각나는 노래야.	Bu ezgi aklımdan çıkmıyor.
+그림을 떼었어요.	Resim indirildi.
+으에에에…	Böööö…
+느러난다아아…	Uzuyoruuum…
+내 보오올…!	Yanağııım…!
+뽀잉! 나 지금 하늘까지 늘어났어?	Boing! Göğe kadar mı uzadım?
+헤헤, 나 사실 떡인가 봐.	Hehe, belki de ben bir mochiyim.
+뽀잉!	Boing!
+말랑말랑하지?	Yumuşacık, değil mi?
+반대쪽도 해 줘!	Öbür tarafı da yap!
+보호자가 흥얼거린 노래를 배워서 불렀다	İnsanımın mırıldandığı şarkıyı öğrenip söyledim
+보호자가 보여 준 사진을 크레용으로 그려서 벽에 걸었다	İnsanımın fotoğrafını pastel boyayla çizip duvara astım
+펫에게 노래를 가르칠 때만 마이크를 써요. 소리는 이 기기 안에서만 듣고 저장하지 않아요.	Mikrofon yalnızca evcil hayvanına şarkı öğretirken kullanılır. Ses yalnızca bu cihazda dinlenir ve kaydedilmez.

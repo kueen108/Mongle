@@ -12,11 +12,11 @@ Android Studio로 열거나 `./gradlew installRelease`. 폰에서는 debug보다
 
 | 패키지 | 하는 일 |
 | --- | --- |
-| `core` | 게임 규칙. 자라기는 `Forms.kt`, 여행은 `Travel.kt`, 할 일과 질문은 `Daily.kt`, 대화 기억은 `Bond.kt`, 크레용 그림 알아보기는 `Doodles.kt`, 살아난 그림의 몸은 `Sketch.kt`, 꿈은 `Dream.kt`. `PetState`를 받아 새 `PetState`를 돌려주는 순수 함수라 단위 테스트가 쉽다. 수치 조정은 `PetEngine.kt`와 `Items.kt`에서 |
+| `core` | 게임 규칙. 자라기는 `Forms.kt`, 여행은 `Travel.kt`, 할 일과 질문은 `Daily.kt`, 대화 기억은 `Bond.kt`, 크레용 그림 알아보기는 `Doodles.kt`, 살아난 그림의 몸은 `Sketch.kt`, 꿈은 `Dream.kt`, 콧노래 알아듣기는 `Song.kt`, 사진을 크레용 획으로 바꾸기는 `Painter.kt`. `PetState`를 받아 새 `PetState`를 돌려주는 순수 함수라 단위 테스트가 쉽다. 수치 조정은 `PetEngine.kt`와 `Items.kt`에서 |
 | `art` | 그림. 캐릭터는 `PetArt.kt`, 자세와 표정 값은 `PetPose.kt` |
 | `ui` | 화면과 `GameModel`. 움직임은 `PetAnimator.kt`의 용수철 물리에서 나온다. 홈 화면에서의 움직임은 `Roam.kt`, 그림은 `RoamArt.kt`. 방의 깊이와 접힘은 `Depth.kt`, 그림 친구들은 `Playroom.kt`(방)와 `Pal.kt`(마실) |
 | `ai` | 오프라인 `LocalBrain`과, 연결한 AI로 생각하는 `Thinker`의 두 구현 `ChatGptBrain`, `ClaudeBrain`. 묻는 말과 답 해석은 `PetPrompt.kt` 한곳에 있다 |
-| `platform` | 저장, 키 보관, 효과음과 배경 음악 합성, 알림, 위젯(`PetWidget`), 홈 화면 마실(`RoamService`), 공유(`SharePicture`), 센서(`Motion`), 사진 읽기(`Snap`), `MainActivity` |
+| `platform` | 저장, 키 보관, 효과음과 배경 음악 합성, 알림, 위젯(`PetWidget`), 홈 화면 마실(`RoamService`), 공유(`SharePicture`), 센서(`Motion`), 사진 읽기(`Snap`), 마이크와 노래 재생(`Mic`), `MainActivity` |
 
 `core`, `art`, `ui`, `ai`는 Android API를 직접 쓰지 않는다.
 
@@ -65,6 +65,18 @@ flowchart LR
 
 - 사진은 사용자가 보여 줄 때만, 긴 변을 줄인 JPEG 한 장으로 그 말에만 실어 보낸다. 대화 기록에는 "사진을 보여 줬다"는 글만 남는다. 연결이 없으면 `Tint`로 빛깔만 보고 답한다.
 - 그린 친구의 이름과 꿈 이야기에 AI를 쓰는 일은 `Settings.auto`가 켜져 있을 때만 한다. 꺼져 있으면 `LocalBrain`과 `Dreams`가 짓는다.
+
+## 늘어나는 볼, 노래, 펫의 그림
+
+```mermaid
+flowchart LR
+  hum["콧노래 (Mic)"] --> ear["Ear: 0.01초마다 음높이"] --> write["Songs.write: 음표·박자·조·화음"] --> song["PetState.song"] --> synth["Synth.perform: 목소리·친구들·반주 WAV"]
+  photo["사진 한 장"] --> paint["Painter.paint: 굵은 획 → 가는 획 → 윤곽선"] --> art["PetState.drawings"] --> paper["Paper: 한 획씩 그리기, 방 액자"]
+```
+
+- 늘어나는 볼은 다 그린 펫을 그물(`port/Mesh.kt`)에 입혀 잡은 자리만 끌어당긴다. 얼마나 끌리고 어떻게 돌아오는지는 `Taffy.kt`에 있다.
+- 마이크 소리는 `Ear`가 음높이로 바꾸고 바로 버린다. 파일로 쓰지 않고 음표만 저장한다. 권한은 노래를 처음 가르칠 때 묻는다.
+- 펫이 그릴 사진은 AI를 연결했어도 보내지 않는다. 저장하는 것은 획뿐이고(한 장에 40KB 안팎) 마지막 다섯 장을 간직한다.
 
 ## 방의 깊이와 접힘
 

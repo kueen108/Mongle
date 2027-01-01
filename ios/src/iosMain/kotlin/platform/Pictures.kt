@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
+import com.kokomasoft.mongle.art.drawFramed
 import com.kokomasoft.mongle.art.drawPortrait
 import com.kokomasoft.mongle.art.drawPostcard
 import com.kokomasoft.mongle.art.drawStar
@@ -99,7 +100,7 @@ object Snap {
 }
 
 /** 자랑하기 좋은 그림 한 장. 이름과 엽서 글 말고 다른 정보는 넣지 않는다. Android의 SharePicture와 같은 그림이다. */
-fun sharePicture(pet: PetState, card: Postcard?): ByteArray {
+fun sharePicture(pet: PetState, card: Postcard?, art: ImageBitmap? = null): ByteArray {
     val h = if (card != null) 1180 else 1350
     val frame = Path().apply { addRoundRect(RoundRect(90f, 90f, 990f, if (card != null) 690f else 990f, CornerRadius(36f))) }
     val pen = TextMeasurer(createFontFamilyResolver(), Density(1f), LayoutDirection.Ltr)
@@ -110,6 +111,7 @@ fun sharePicture(pet: PetState, card: Postcard?): ByteArray {
         drawRoundRect(Color.White, Offset(50f, 50f), Size(980f, h - 160f), CornerRadius(60f))
         clipPath(frame) {
             if (card != null) inset(90f, 90f, 90f, h - 690f) { drawPostcard(card) }
+            else if (art != null) drawFramed(art)
             else inset(90f, 90f, 90f, h - 990f) {
                 drawSky(2f)
                 for ((x, y, r) in listOf(Triple(0.12f, 0.20f, 34f), Triple(0.88f, 0.14f, 44f), Triple(0.80f, 0.46f, 26f), Triple(0.16f, 0.52f, 28f))) drawStar(Offset(size.width * x, size.height * y), r, Color(0xFFFFE27A))
@@ -124,7 +126,7 @@ fun sharePicture(pet: PetState, card: Postcard?): ByteArray {
             text(card.text, 56f, ink, 795f, 2)
             text("- ${card.name}", 48f, soft, 945f, 1, TextAlign.End)
         } else {
-            text(pet.name, 88f, ink, 1015f, 1, TextAlign.Center)
+            text(if (art != null) tr("{0}의 그림", pet.name) else pet.name, if (art != null) 68f else 88f, ink, 1015f, 1, TextAlign.Center)
             text(pet.form?.let { "${it.label} · ${it.blurb}" } ?: "${pet.species.label} · ${pet.stage.label}", 42f, soft, 1135f, 1, TextAlign.Center)
         }
         text(tr("몽글에서 키우는 중"), 34f, soft, h - 78f, 1, TextAlign.Center)

@@ -117,6 +117,10 @@ data class PetState(
     /** 스케치북에 그려서 살아난 친구들. */
     val buddies: List<Buddy> = emptyList(),
     val dreams: List<Dream> = emptyList(),
+    /** 보호자에게 마지막으로 배운 노래. */
+    val song: Song? = null,
+    /** 펫이 보호자의 사진을 보고 그린 그림. 마지막 것이 방에 걸려 있다. */
+    val drawings: List<Drawing> = emptyList(),
     /** 마지막으로 말한 언어. 바뀌면 예전 언어로 떠올려 둔 말을 버린다. */
     val tongue: String = "ko",
 ) {

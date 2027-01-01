@@ -48,6 +48,9 @@ class MainActivity : ComponentActivity() {
         if (!granted && s != null) vm.game.change(s.copy(notify = false))
     }
 
+    private var micAnswer: (Boolean) -> Unit = {}
+    private val mic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { micAnswer(it) }
+
     private var chosen: (Uri) -> Unit = {}
     private val place = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(chosen) }
     private val file = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(chosen) }
@@ -82,6 +85,10 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         }
         vm.device.sendTo = { startActivity(it) }
+        vm.device.askMic = { then ->
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) then(true)
+            else { micAnswer = then; mic.launch(Manifest.permission.RECORD_AUDIO) }
+        }
         vm.device.pickPlace = { name, then -> chosen = then; pick { place.launch(name) } }
         vm.device.pickFile = { then -> chosen = then; pick { file.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) } }
         vm.device.takePhoto = { uri, then ->
@@ -95,7 +102,7 @@ class MainActivity : ComponentActivity() {
         val font = FontFamily(Font(fontFile(Words.lang)))
         setContent {
             val m = vm.game
-            val busy = m.welcome || m.sketching || m.dreaming != null || m.panel != null || m.playing != null || m.postcard != null || m.hatching || m.foam != null || m.grewTo != null
+            val busy = m.welcome || m.sketching || m.singing != null || m.drawingOpen || m.dreaming != null || m.panel != null || m.playing != null || m.postcard != null || m.hatching || m.foam != null || m.grewTo != null
             BackHandler(busy) { m.back() }
             MongleApp(m, font, WindowInsets.systemBars.asPaddingValues(), WindowInsets.ime.asPaddingValues().calculateBottomPadding())
         }
@@ -116,6 +123,7 @@ class MainActivity : ComponentActivity() {
         vm.device.showPage = { false }
         vm.device.returnHere = {}
         vm.device.sendTo = {}
+        vm.device.askMic = { it(false) }
         vm.device.stepAside = {}
         vm.device.redraw = {}
         vm.device.pickPlace = { _, _ -> }
