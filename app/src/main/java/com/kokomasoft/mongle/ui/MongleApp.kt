@@ -79,7 +79,7 @@ fun MongleApp(m: GameModel, font: FontFamily, insets: PaddingValues, ime: Dp, ru
                     m.film != null -> FilmScreen(m, pet, m.film!!, insets, running)
                     m.desk != null -> LetterScreen(m, pet, insets, ime, running)
                     m.dreaming != null -> key(m.dreaming!!.day) { DreamScreen(m, pet, m.dreaming!!, insets, running) }
-                    m.playing != null -> key(m.playing, pet.bests) { GameScreen(m, pet, m.playing!!, insets, running) }
+                    m.playing != null -> key(m.playing, m.turn) { GameScreen(m, pet, m.playing!!, insets, running) }
                     card != null -> PostcardScreen(card, m::closePostcard, { m.share(card) }, insets)
                     grown != null -> GrowthScreen(pet, grown, m::closeGrowth, { m.share() }, running)
                     else -> {

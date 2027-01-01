@@ -127,18 +127,23 @@ private val SKY = listOf(
     Color(0xFF8E9BE8) to Color(0xFFFFC2C9), Color(0xFF3C4488) to Color(0xFF8E86CF), Color(0xFF20264F) to Color(0xFF5560A8),
 )
 
-private fun DrawScope.drawJump(pet: PetState, g: JumpGame, time: Float) {
+/** 낮에서 노을을 지나 별밤까지 올라가는 하늘. */
+internal fun DrawScope.drawHeights(camera: Float, time: Float) {
     val w = size.width; val h = size.height; val u = w / 400f
-    fun at(x: Float, y: Float) = Offset(x * w, h - (y - g.camera) * w)
-    // 낮에서 노을을 지나 별밤까지 올라간다.
-    val t = (g.height / 9f).coerceIn(0f, SKY.size - 1.001f)
+    val t = (max(0f, camera) / 9f).coerceIn(0f, SKY.size - 1.001f)
     val (a, b) = SKY[t.toInt()] to SKY[t.toInt() + 1]
     drawRect(Brush.verticalGradient(listOf(lerp(a.first, b.first, t % 1f), lerp(a.second, b.second, t % 1f))))
     val night = ((t - 2f) / 1.2f).coerceIn(0f, 1f)
     if (night > 0f) for (i in 0 until 36) {
-        val y = ((i * 0.137f + g.camera * 0.06f) % 1f) * h
+        val y = ((i * 0.137f + camera * 0.06f) % 1f) * h
         drawCircle(Color.White.copy(alpha = night * (0.5f + 0.4f * sin(time * 2f + i))), (1.2f + i % 3) * u, Offset((i * 0.271f % 1f) * w, y))
     }
+}
+
+private fun DrawScope.drawJump(pet: PetState, g: JumpGame, time: Float) {
+    val w = size.width; val h = size.height; val u = w / 400f
+    fun at(x: Float, y: Float) = Offset(x * w, h - (y - g.camera) * w)
+    drawHeights(g.camera, time)
     val ground = at(0f, 0f).y
     if (ground < h + w * 0.2f) { drawOval(Color(0xFFBDE8B4), Offset(-w * 0.3f, ground - w * 0.10f), Size(w * 1.6f, w)); val low = ground + w * 0.06f; if (low < h) drawRect(Color(0xFFAADFA4), Offset(0f, low), Size(w, h - low)) }
 

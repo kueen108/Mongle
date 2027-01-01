@@ -116,7 +116,7 @@ class LocalBrain(private val random: Random = Random.Default) : PetBrain {
             hears(t, "hungry", "배고", "밥", "먹", "간식") ->
                 if (state.fullness < 45f) PetReply(tr("배에서 꼬르륵 소리 났어. 들렸지? {0}", q), Mood.SAD, Act.WIGGLE)
                 else PetReply(pick(tr("지금은 배가 통통해. 만져 볼래?"), tr("사실 간식 배는 따로 있어 {0}.", q)), Mood.HAPPY, Act.WIGGLE)
-            hears(t, "play", "놀자", "놀아", "심심", "게임") -> PetReply(pick(tr("놀자 놀자! 간식 받기 내가 이길 거야 {0}!", q), tr("좋아! 몸 풀어 놨어!")), Mood.EXCITED, Act.HOP, deed = Deed.PLAY)
+            hears(t, "play", "놀자", "놀아", "심심", "게임") -> PetReply(pick(tr("놀자 놀자! 간식 받기 내가 이길 거야 {0}!", q), tr("숨바꼭질하자! 꼭꼭 숨을 거야 {0}!", q), tr("좋아! 몸 풀어 놨어!")), Mood.EXCITED, Act.HOP, deed = Deed.PLAY)
             hears(t, "did", "뭐 했", "뭐했") -> state.events.lastOrNull()
                 ?.let { PetReply(done(it) + " " + pick(tr("너는 뭐 했어?"), tr("일기에 꼭 쓸 거야 {0}.", q), tr("그리고 네 생각도 조금.")), Mood.HAPPY, Act.WIGGLE) }
                 ?: PetReply(pick(tr("너 기다리면서 발가락 셌어. 자꾸 숫자가 달라져."), tr("아직 아무것도 안 했어. 지금부터 할 거야 {0}!", q)), Mood.CALM, Act.WIGGLE)

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -121,6 +122,10 @@ fun GameScreen(m: GameModel, pet: PetState, game: Game, insets: PaddingValues, r
     Game.CATCH -> CatchScreen(m, pet, insets, running = running)
     Game.JUMP -> JumpScreen(m, pet, insets, running = running)
     Game.MATCH -> MatchScreen(m, pet, insets, running = running)
+    Game.SEEK -> SeekScreen(m, pet, insets, running = running)
+    Game.BEAT -> BeatScreen(m, pet, insets, running = running)
+    Game.CHAM -> ChamScreen(m, pet, insets, running = running)
+    Game.TOWER -> TowerScreen(m, pet, insets, running = running)
 }
 
 @Composable
@@ -135,12 +140,12 @@ fun CatchScreen(m: GameModel, pet: PetState, insets: PaddingValues, game: CatchG
     drawGame(pet, game, time)
 }
 
-/** 세 놀이가 함께 쓰는 틀. 시계, 점수판, 시작 안내, 결과를 맡는다. */
+/** 모든 놀이가 함께 쓰는 틀. 시계, 점수판, 시작 안내, 결과를 맡는다. [aim]은 누르고 있는 가로 자리, [tap]은 누른 순간의 자리와 화면의 세로 비율을 받는다. */
 @Composable
 internal fun GameShell(
     m: GameModel, pet: PetState, kind: Game, insets: PaddingValues, running: Boolean,
     how: String, score: () -> Int, over: () -> Boolean, status: () -> String, gauge: () -> Float,
-    step: (Float) -> Sfx?, aim: ((Float) -> Unit)?,
+    step: (Float) -> Sfx?, aim: ((Float) -> Unit)?, tap: ((Float, Float, Float) -> Sfx?)? = null,
     content: @Composable androidx.compose.foundation.layout.BoxScope.(started: Boolean, frame: () -> Long) -> Unit = { _, _ -> },
     draw: DrawScope.(Float) -> Unit,
 ) {
@@ -162,7 +167,14 @@ internal fun GameShell(
             frame++
         }
     }
-    val touch = if (aim == null) Modifier else Modifier.pointerInput(Unit) {
+    val touch = if (tap != null) Modifier.pointerInput(tap) {
+        awaitPointerEventScope {
+            while (true) {
+                // Every finger counts, so two thumbs can drum together.
+                for (c in awaitPointerEvent().changes) if (c.changedToDown() && started && !over()) tap(c.position.x / size.width, c.position.y / size.height, size.height / size.width.toFloat())?.let(m::gameSound)
+            }
+        }
+    } else if (aim == null) Modifier else Modifier.pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
                 val e = awaitPointerEvent()
@@ -208,6 +220,7 @@ internal fun GameShell(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlyphIcon(Glyph.COIN, 24.dp); Spacer(Modifier.width(6.dp)); CuteText("+${PetEngine.coinsFor(kind, s)}", 20)
             }
+            PetEngine.wishGift(pet, kind).let { if (it > 0) CuteText(tr("오늘 하고 싶던 놀이라서 +{0}", it), 14, Tone.Berry, align = TextAlign.Center) }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 JellyButton({ m.endPlay(kind, s) }, tr("집으로 가기"), Modifier.weight(1f), padding = PaddingValues(8.dp)) { CuteText(tr("집으로"), 17, maxLines = 1) }

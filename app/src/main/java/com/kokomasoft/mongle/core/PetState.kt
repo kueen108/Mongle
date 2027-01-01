@@ -130,6 +130,8 @@ data class PetState(
     val letters: List<Letter> = emptyList(),
     /** How old the pet was, in days, when the film was last watched. */
     val filmDay: Int = 0,
+    /** The last day the owner played the game the pet was longing for. */
+    val wishDay: String = "",
     /** 마지막으로 말한 언어. 바뀌면 예전 언어로 떠올려 둔 말을 버린다. */
     val tongue: String = "ko",
 ) {

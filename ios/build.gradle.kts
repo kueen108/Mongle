@@ -22,7 +22,7 @@ val config = tasks.register("config") {
 }
 
 val shared = tasks.register<Copy>("sharedTests") {
-    from("../app/src/test/java/com/kokomasoft/mongle") { include("LifeTest.kt", "PetEngineTest.kt", "RoamTest.kt", "BuddyTest.kt", "WordsTest.kt", "SongTest.kt", "PainterTest.kt", "KeepsakeTest.kt") }
+    from("../app/src/test/java/com/kokomasoft/mongle") { include("LifeTest.kt", "PetEngineTest.kt", "RoamTest.kt", "BuddyTest.kt", "WordsTest.kt", "SongTest.kt", "PainterTest.kt", "KeepsakeTest.kt", "GamesTest.kt") }
     into(layout.buildDirectory.dir("tests"))
 }
 

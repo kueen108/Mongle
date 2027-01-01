@@ -75,7 +75,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 enum class Panel { FOOD, PLAY, CHAT, CLOSET, DIARY, ALBUM, QUEST, TRAVEL, SETTINGS, ROAM }
 
-enum class Sfx { POP, MUNCH, COIN, BUBBLE, CHIRP, SLEEP, GROW, NOPE, CATCH, OUCH, LIFE, SQUISH, DREAM, STRETCH, BOING, SCRATCH, HEART }
+enum class Sfx { POP, MUNCH, COIN, BUBBLE, CHIRP, SLEEP, GROW, NOPE, CATCH, OUCH, LIFE, SQUISH, DREAM, STRETCH, BOING, SCRATCH, HEART, TAP }
 
 /** 보호자가 보여 준 사진. 화면에 잠깐 띄우고 AI에게 한 번 보낼 뿐 어디에도 저장하지 않는다. */
 class Photo(val image: ImageBitmap, val jpeg: ByteArray)
@@ -178,6 +178,8 @@ class GameModel(
     var checking by mutableStateOf(false); private set
     var foam by mutableStateOf<Float?>(null); private set
     var playing by mutableStateOf<Game?>(null); private set
+    /** Counts the games started, so that playing again always starts afresh. */
+    var turn by mutableStateOf(0); private set
     /** 크게 펼쳐 보는 엽서. */
     var postcard by mutableStateOf<Postcard?>(null); private set
     /** 키우던 펫을 마을로 보내고 새 알을 고르는 중. */
@@ -411,6 +413,8 @@ class GameModel(
         ticker?.cancel()
         if (singing != null) closeSong()
         if (film != null) closeFilm()
+        // A song cannot wait halfway, so the drumming ends here.
+        if (playing == Game.BEAT) { playing = null; endTune() }
         hushCroon()
         device.music(false)
         device.motion(false, depth::gravity, depth::fold)
@@ -551,7 +555,7 @@ class GameModel(
         postcard != null -> { closePostcard(); true }
         hatching -> { hatching = false; true }
         grewTo != null -> { grewTo = null; true }
-        playing != null -> { playing = null; true }
+        playing != null -> { playing = null; endTune(); true }
         foam != null -> { foam = null; anim.bathing = false; true }
         panel != null -> { panel = null; photo = null; true }
         else -> false
@@ -1282,8 +1286,43 @@ class GameModel(
         PetEngine.canPlay(p)?.let { refuse(it); return }
         panel = null
         bubble = null
+        hushCroon()
         sfx(Sfx.POP)
+        turn++
         playing = game
+        if (game == Game.BEAT) tuneUp(p)
+    }
+
+    // ---- The song to drum along ----
+
+    /** Null while it is being made. */
+    var tune by mutableStateOf<Synth.Show?>(null); private set
+    /** The song has started, or the phone is silent and the notes fall without it. */
+    var tuneReady by mutableStateOf(false); private set
+    private var tuneJob: Job? = null
+    val tuneAt get() = if (tune != null) device.songAt else -1
+
+    private fun tuneUp(p: PetState) {
+        tuneJob?.cancel()
+        device.endSong()
+        device.music(false)
+        tune = null; tuneReady = false
+        tuneJob = scope.launch { tune = withContext(Dispatchers.Default) { Synth.perform(p.song ?: Synth.LULLABY, p.voice(), p.buddies.filter { it.out }.map { it.nature }) } }
+    }
+
+    fun playTune() {
+        val show = tune ?: return
+        if (tuneReady) return
+        if (pet?.settings?.sound == true) device.perform(show.wav, true)
+        tuneReady = true
+    }
+
+    private fun endTune() {
+        if (tuneJob == null) return
+        tuneJob?.cancel(); tuneJob = null
+        device.endSong()
+        tune = null; tuneReady = false
+        pet?.let { device.music(it.settings.music) }
     }
 
     fun gameSound(s: Sfx) = sfx(s)
@@ -1291,7 +1330,9 @@ class GameModel(
     /** 놀이를 끝까지 했을 때만 불린다. */
     fun endPlay(game: Game, score: Int, again: Boolean = false) {
         playing = null
+        endTune()
         val p = pet ?: return
+        val wished = PetEngine.wishGift(p, game) > 0
         val best = PetEngine.best(p, game)
         val record = score > best && best > 0
         update(PetEngine.played(p, game, score))
@@ -1303,7 +1344,7 @@ class GameModel(
         }
         sfx(Sfx.COIN)
         anim.celebrate()
-        speak(PetReply(if (record) tr("신기록! 우리 최고다!") else ready { it.played to it.copy(played = it.played.drop(1)) } ?: listOf(tr("재밌었어! 한 판 더?"), tr("헥헥… 배고파졌다!"), tr("다음엔 더 잘할 거야!")).random(), Mood.EXCITED))
+        speak(PetReply(if (record) tr("신기록! 우리 최고다!") else if (wished) tr("이거 진짜 하고 싶었어! 고마워!") else ready { it.played to it.copy(played = it.played.drop(1)) } ?: listOf(tr("재밌었어! 한 판 더?"), tr("헥헥… 배고파졌다!"), tr("다음엔 더 잘할 거야!")).random(), Mood.EXCITED))
     }
 
     fun stroke() {
@@ -1321,11 +1362,18 @@ class GameModel(
             if (p.song != null && p.mood != Mood.SAD && p.mood != Mood.SULKY && p.mood != Mood.SLEEPY && ++pokes % 4 == 0 && croon()) return
             // 배고프거나 지쳤을 때는 준비한 말보다 몸이 먼저다.
             val urgent = p.mood == Mood.SAD || p.mood == Mood.SLEEPY || p.mood == Mood.SULKY
-            val r = if (urgent) local.greet(p, 0f) else ready { it.inside to it.copy(inside = it.inside.drop(1)) }?.let { PetReply(it, Mood.CURIOUS, listOf(Act.WIGGLE, Act.NOD, Act.HOP).random()) } ?: local.smallTalk(p)
+            val r = if (urgent) local.greet(p, 0f) else ready { it.inside to it.copy(inside = it.inside.drop(1)) }?.let { PetReply(it, Mood.CURIOUS, listOf(Act.WIGGLE, Act.NOD, Act.HOP).random()) } ?: longing(p) ?: local.smallTalk(p)
             pet?.let { update(it.copy(aside = r.say)) }
             speak(r)
             if (pet?.lines?.inside?.isEmpty() == true) restock()
         }
+    }
+
+    /** Now and then the pet says which game it longs for today. */
+    private fun longing(p: PetState): PetReply? {
+        val g = PetEngine.wish(p)
+        if (PetEngine.wishGift(p, g) == 0 || PetEngine.canPlay(p) != null || kotlin.random.Random.nextInt(3) != 0) return null
+        return PetReply(tr("오늘은 {0} 하고 싶어!", g.label), Mood.EXCITED, Act.HOP)
     }
 
     /** 미리 떠올려 둔 말을 하나 꺼낸다. 하루가 지난 말은 쓰지 않는다. */

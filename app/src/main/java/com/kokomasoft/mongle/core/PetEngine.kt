@@ -151,13 +151,30 @@ object PetEngine {
         Game.CATCH -> 5 + score / 2
         Game.JUMP -> min(60, 5 + score / 8)
         Game.MATCH -> min(60, 5 + score / 2)
+        Game.SEEK -> min(60, 5 + score / 3)
+        Game.BEAT -> 5 + score / 4
+        Game.CHAM -> min(60, 5 + score / 2)
+        Game.TOWER -> min(60, 5 + score / 2)
     }
+
+    const val WISH_GIFT = 15
+
+    /** The one game the pet longs for today. Every game comes around before any of them repeats. */
+    fun wish(s: PetState): Game {
+        val day = Day.parse(s.today)?.epoch ?: 0L
+        val turn = day.floorDiv(Game.entries.size.toLong())
+        return Game.entries.shuffled(Random(turn * 31 + s.bornAt))[day.mod(Game.entries.size)]
+    }
+
+    /** Extra coins for playing [game] now. Skipping the wish costs nothing. */
+    fun wishGift(s: PetState, game: Game): Int = if (game == wish(s) && s.wishDay != s.today) WISH_GIFT else 0
 
     fun best(s: PetState, game: Game): Int = max(s.bests[game] ?: 0, if (game == Game.CATCH) s.bestScore else 0)
 
     fun played(s: PetState, game: Game, score: Int): PetState = earn(
         s.copy(
-            coins = s.coins + coinsFor(game, score),
+            coins = s.coins + coinsFor(game, score) + wishGift(s, game),
+            wishDay = if (game == wish(s)) s.today else s.wishDay,
             joy = up(s.joy, 14f + min(score, 30) * 0.4f),
             energy = max(FLOOR, s.energy - 9f),
             fullness = max(FLOOR, s.fullness - 4f),

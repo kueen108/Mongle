@@ -52,7 +52,7 @@ class Sounds {
     private val firm = UIImpactFeedbackGenerator(UIImpactFeedbackStyle.UIImpactFeedbackStyleMedium)
 
     private fun buzz(sound: Sfx) = when (sound) {
-        Sfx.POP, Sfx.CATCH, Sfx.BUBBLE, Sfx.STRETCH -> light.impactOccurred()
+        Sfx.POP, Sfx.CATCH, Sfx.BUBBLE, Sfx.STRETCH, Sfx.TAP -> light.impactOccurred()
         Sfx.COIN, Sfx.GROW, Sfx.LIFE, Sfx.SQUISH, Sfx.BOING -> soft.impactOccurred()
         Sfx.OUCH, Sfx.NOPE -> firm.impactOccurred()
         Sfx.HEART -> {

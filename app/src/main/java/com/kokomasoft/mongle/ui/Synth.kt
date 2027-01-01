@@ -50,6 +50,8 @@ object Synth {
         Sfx.SCRATCH -> listOf(Note(0f, 0.13f, 500f, 700f, 0.13f, 0.96f), Note(0.17f, 0.11f, 700f, 460f, 0.10f, 0.96f))
         // Two soft thumps. High enough for a phone speaker to carry.
         Sfx.HEART -> listOf(Note(0f, 0.13f, 150f, 84f, 0.5f), Note(0.19f, 0.15f, 128f, 72f, 0.36f))
+        // A small drum under the song.
+        Sfx.TAP -> listOf(Note(0f, 0.10f, 210f, 120f, 0.34f, 0.10f))
         Sfx.OUCH -> listOf(Note(0f, 0.24f, 520f, 160f, 0.45f, 0.1f))
     }
 
@@ -167,7 +169,7 @@ object Synth {
     }
 
     /** The house melody written down like a hummed one, for a pet that has not been taught a song. */
-    private val LULLABY by lazy {
+    internal val LULLABY by lazy {
         val at = TUNE.map { (it.first * 4).toInt() }
         Song(TUNE.mapIndexed { i, (_, n) -> SongNote(at[i], ((at.getOrNull(i + 1) ?: 128) - at[i]).coerceAtMost(8), n) }, 760, 0, false)
     }

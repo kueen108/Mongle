@@ -56,6 +56,10 @@ enum class Game(private val ko: String, private val about: String) {
     CATCH("간식 받기", "떨어지는 간식을 30초 동안 받아요"),
     JUMP("구름 타기", "구름을 밟고 끝없이 올라가요"),
     MATCH("짝 맞추기", "같은 그림 두 장을 찾아요"),
+    SEEK("숨바꼭질", "삐죽 나온 귀를 보고 찾아요"),
+    BEAT("박자 놀이", "노래에 맞춰 북을 두드려요"),
+    CHAM("참참참", "어느 쪽을 볼지 눈치로 맞혀요"),
+    TOWER("폴짝 탑", "젤리 방석을 밟고 높이 쌓아요"),
     ;
 
     val label get() = tr(ko)

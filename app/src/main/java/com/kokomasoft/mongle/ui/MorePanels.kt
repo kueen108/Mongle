@@ -24,10 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,31 +77,32 @@ internal fun PlayPanel(m: GameModel, pet: PetState) = Column(Modifier.verticalSc
             Column(horizontalAlignment = Alignment.CenterHorizontally) { GlyphIcon(glyph, 40.dp); CuteText(text, 15, maxLines = 1) }
         }
     }
-    Game.entries.forEach { g ->
-        val best = PetEngine.best(pet, g)
-        JellyButton({ m.startPlay(g) }, "${g.label}. ${g.blurb}", Modifier.fillMaxWidth().height(104.dp), Color(0xFFFFF4E8), Color(0xFFF0D3B8), 24.dp, padding = PaddingValues(12.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Canvas(Modifier.size(76.dp).clip(RoundedCornerShape(18.dp))) {
-                    drawSky(3f)
-                    val foot = Offset(center.x, size.height * 0.96f)
-                    when (g) {
-                        Game.CATCH -> { drawPet(pet, PetPose(eyes = Eyes.SPARKLE, mouth = Mouth.OPEN, armL = 1f, armR = 1f), foot, size.width / 260f, false); drawFood(Food.STRAWBERRY, Offset(size.width * 0.3f, size.height * 0.2f), size.width * 0.3f); drawFood(Food.COOKIE, Offset(size.width * 0.74f, size.height * 0.28f), size.width * 0.26f) }
-                        Game.JUMP -> {
-                            for ((x, y) in listOf(0.5f to 0.82f, 0.18f to 0.30f, 0.85f to 0.16f)) for (d in -1..1) drawCircle(Color.White, size.width * (0.13f - 0.03f * d * d), Offset(size.width * x + d * size.width * 0.13f, size.height * y))
-                            drawPet(pet, PetPose(eyes = Eyes.HAPPY, mouth = Mouth.OPEN, armL = 1f, armR = 1f), Offset(center.x, size.height * 0.74f), size.width / 280f, false)
-                        }
-                        Game.MATCH -> for ((x, s) in listOf(0.29f to Souvenir.DUCK, 0.71f to Souvenir.DUCK)) {
-                            drawRoundRect(Color(0xFFE2C3B2), Offset(size.width * (x - 0.19f), size.height * 0.24f), androidx.compose.ui.geometry.Size(size.width * 0.38f, size.height * 0.52f), androidx.compose.ui.geometry.CornerRadius(size.width * 0.09f))
-                            drawRoundRect(Color(0xFFFFFBF6), Offset(size.width * (x - 0.165f), size.height * 0.265f), androidx.compose.ui.geometry.Size(size.width * 0.33f, size.height * 0.45f), androidx.compose.ui.geometry.CornerRadius(size.width * 0.07f))
-                            drawSouvenir(s, Offset(size.width * x, size.height * 0.49f), size.width * 0.29f)
-                        }
+    val wish = PetEngine.wish(pet)
+    JellyButton({ m.startPlay(wish) }, "${tr("오늘은 {0} 하고 싶어!", wish.label)} ${wish.blurb}", Modifier.fillMaxWidth().height(120.dp), Color(0xFFFFE6EA), Color(0xFFF2B9C4), 24.dp, padding = PaddingValues(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.size(88.dp).clip(RoundedCornerShape(20.dp))) { drawGameCard(wish, pet) }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                val gift = PetEngine.wishGift(pet, wish)
+                Row(verticalAlignment = Alignment.CenterVertically) { GlyphIcon(if (gift > 0) Glyph.HEART else Glyph.CHECK, 18.dp); Spacer(Modifier.width(4.dp)); CuteText(if (gift > 0) tr("오늘 하고 싶은 놀이 +{0}", gift) else tr("오늘 같이 놀았어요"), 13, Tone.Berry, maxLines = 1) }
+                CuteText(wish.label, 19, maxLines = 1)
+                CuteText(wish.blurb, 13, Tone.Soft, maxLines = 2)
+                val best = PetEngine.best(pet, wish)
+                if (best > 0) CuteText(tr("최고 {0}점", best), 13, Tone.Berry, maxLines = 1)
+            }
+        }
+    }
+    (Game.entries - wish).chunked(2).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { g ->
+                val best = PetEngine.best(pet, g)
+                JellyButton({ m.startPlay(g) }, "${g.label}. ${g.blurb}", Modifier.weight(1f).height(142.dp), Color(0xFFFFF4E8), Color(0xFFF0D3B8), 24.dp, padding = PaddingValues(8.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Canvas(Modifier.size(76.dp).clip(RoundedCornerShape(18.dp))) { drawGameCard(g, pet) }
+                        Spacer(Modifier.height(4.dp))
+                        CuteText(g.label, 16, maxLines = 1)
+                        CuteText(if (best > 0) tr("최고 {0}점", best) else tr("처음이에요"), 12, if (best > 0) Tone.Berry else Tone.Soft, maxLines = 1)
                     }
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    CuteText(g.label, 18, maxLines = 1)
-                    CuteText(g.blurb, 13, Tone.Soft)
-                    if (best > 0) CuteText(tr("최고 {0}점", best), 13, Tone.Berry)
                 }
             }
         }
