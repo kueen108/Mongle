@@ -83,7 +83,7 @@ class SeekGame(private val random: Random = Random.Default, /** How many kinds o
         phase = Phase.HIDE; age = 0f; peek = null; clean = true
         val n = min(3 + round, SLOTS.size)
         val covers = (Cover.entries.shuffled(random) + Cover.entries.shuffled(random)).take(n)
-        spots = SLOTS.shuffled(random).take(n).mapIndexed { i, (x, y) -> Spot(covers[i], x + (random.nextFloat() - 0.5f) * 0.05f, y) }.sortedBy { it.y }
+        spots = SLOTS.shuffled(random).take(n).mapIndexed { i, (x, y) -> Spot(covers[i], x + (random.nextFloat() - 0.5f) * 0.03f, y) }.sortedBy { it.y }
         hider = random.nextInt(n)
         for ((i, s) in spots.withIndex()) if (i != hider) {
             if (random.nextFloat() < 0.22f) s.snack = Food.entries[random.nextInt(Food.entries.size)]
@@ -247,9 +247,10 @@ private fun DrawScope.drawSeek(pet: PetState, g: SeekGame, guests: Guests, time:
         /** [up] 0 is out of sight and 1 shows everything above the eyes. */
         fun rise(up: Float, who: Int) = clipRect(0f, 0f, w, foot.y - 3f * k) {
             val tall = if (who < 0 || who >= 2 + guests.bodies.size) 70f else 60f
-            val at = Offset(foot.x + sin(time * 22f) * 1.4f * k, foot.y - (up * 62f - (1f - up) * tall) * k)
+            // The pet is a little smaller here so that its sides stay behind the cover.
+            val at = Offset(foot.x + sin(time * 22f) * 1.4f * k, foot.y - (up * (if (who < 0) 74f else 62f) - (1f - up) * tall) * k)
             when {
-                who < 0 -> drawPet(pet, PetPose(eyes = Eyes.OPEN, lookX = sin(time * 9f), earSwing = sin(time * 16f), armL = 0.4f, armR = 0.4f), at, 0.56f * k, shadow = false)
+                who < 0 -> drawPet(pet, PetPose(eyes = Eyes.OPEN, lookX = sin(time * 9f), earSwing = sin(time * 16f), armL = 0.4f, armR = 0.4f), at, 0.47f * k, shadow = false)
                 who == 0 -> drawSouvenir(Souvenir.DUCK, at + Offset(0f, -30f * k), 62f * k)
                 who == 1 -> drawSouvenir(Souvenir.LADYBUG, at + Offset(0f, -30f * k), 62f * k)
                 who < 2 + guests.bodies.size -> guests.bodies[who - 2].let { drawBuddy(it, BuddyPose(time = time, arms = 1f), at, 62f * k / it.height, shadow = false) }

@@ -164,7 +164,7 @@ private fun DrawScope.drawCham(pet: PetState, g: ChamGame, time: Float) {
     drawPet(pet, pose, foot, 1.5f * u)
     // Whoever points has a big glove.
     if (mine) { if (g.choice != 0 || t >= 0f) glove(Offset(w / 2 + g.choice * (40f + if (t >= 0f) 46f * min(1f, t / 0.09f) else 0f) * u, h * 0.735f), 0.95f * u, if (g.choice == 0) 0f else g.choice * 90f) else glove(Offset(w / 2, h * 0.735f + bounce * u), 0.95f * u, sin(time * 9f) * 10f) }
-    else if (t >= 0f) glove(Offset(w / 2 + s * (128f + 22f * min(1f, t / 0.09f)) * u, h * 0.53f), 0.95f * u, s * 90f)
+    else if (t >= 0f) glove(Offset(w / 2 + s * (110f + 22f * min(1f, t / 0.09f)) * u, h * 0.53f), 0.95f * u, s * 90f)
     if (t >= 0f && g.won) for (i in 0 until 10) { val a = i * 0.6283f; val r = (90f + t * 110f) * u; drawStar(Offset(w / 2 + kotlin.math.cos(a) * r, h * 0.50f + sin(a) * r), 13f * u * (1f - t / 1.1f).coerceAtLeast(0f), if (i % 2 == 0) Color(0xFFFFCB52) else Color(0xFFFF9FB4)) }
 }
 

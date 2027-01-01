@@ -39,7 +39,12 @@ class BeatGame(val show: Synth.Show) {
 
     val notes: List<Note> = ArrayList<Note>().apply {
         // Fast runs are thinned out so that a thumb can follow.
-        for (s in show.sung) if (isEmpty() || s.at - last().at >= GAP) add(Note(s.at, (s.high * 3).toInt().coerceIn(0, 2)))
+        for (s in show.sung) if (isEmpty() || s.at - last().at >= GAP) {
+            val lane = (s.high * 3).toInt().coerceIn(0, 2)
+            // A song that stays on one pitch would leave the other drums idle, so every third beat in a row steps aside.
+            val stuck = size >= 2 && this[size - 1].lane == lane && this[size - 2].lane == lane
+            add(Note(s.at, if (!stuck) lane else if (lane != 1) 1 else if (s.high >= 0.5f) 2 else 0))
+        }
     }
     var now = 0f; private set
     var combo = 0; private set
@@ -55,11 +60,13 @@ class BeatGame(val show: Synth.Show) {
     /** Out of 100, whatever the length of the song. */
     val score get() = if (notes.isEmpty()) 0 else (notes.sumOf { it.mark.coerceAtLeast(0) } * 50f / notes.size).roundToInt()
 
-    /** [song] is where the music is. Players report it in coarse steps, so the clock runs by itself and only leans towards it. */
+    private var heard = -1
+
+    /** [song] is where the music is. Players report it in coarse steps, and some never move it, so the clock runs by itself and only leans towards fresh reports. */
     fun step(dt: Float, song: Int) {
         if (over) return
         now += dt * 1000f
-        if (song >= 0) { val off = song - now; now += if (abs(off) > 180f) off else off * 0.08f }
+        if (song >= 0 && song != heard) { heard = song; val off = song - now; now += if (abs(off) > 180f) off else off * 0.08f }
         marked += dt
         for (i in drum.indices) drum[i] += dt
         for (n in notes) when {

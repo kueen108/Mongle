@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -153,6 +154,8 @@ internal fun GameShell(
     var started by remember { mutableStateOf(!running) }
     var time by remember { mutableStateOf(0f) }
     val before = remember { PetEngine.best(pet, kind) }
+    // A game may arrive after the screen does, so the loops below must not hold on to the first ones.
+    val nowStep by rememberUpdatedState(step); val nowOver by rememberUpdatedState(over); val nowTap by rememberUpdatedState(tap)
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
         var last = 0L
@@ -161,17 +164,17 @@ internal fun GameShell(
                 // 앱을 나갔다 오면 시간이 훌쩍 뛰므로 한 프레임으로만 친다.
                 val dt = ((now - last) / 1e9f).coerceAtMost(0.05f)
                 time += dt
-                if (started && !over()) step(dt)?.let(m::gameSound)
+                if (started && !nowOver()) nowStep(dt)?.let(m::gameSound)
             }
             last = now
             frame++
         }
     }
-    val touch = if (tap != null) Modifier.pointerInput(tap) {
+    val touch = if (tap != null) Modifier.pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
                 // Every finger counts, so two thumbs can drum together.
-                for (c in awaitPointerEvent().changes) if (c.changedToDown() && started && !over()) tap(c.position.x / size.width, c.position.y / size.height, size.height / size.width.toFloat())?.let(m::gameSound)
+                for (c in awaitPointerEvent().changes) if (c.changedToDown() && started && !nowOver()) nowTap?.invoke(c.position.x / size.width, c.position.y / size.height, size.height / size.width.toFloat())?.let(m::gameSound)
             }
         }
     } else if (aim == null) Modifier else Modifier.pointerInput(Unit) {

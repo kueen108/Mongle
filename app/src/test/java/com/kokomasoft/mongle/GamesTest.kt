@@ -90,6 +90,9 @@ class GamesTest {
         assertTrue("${g.now} $real", abs(g.now - real) < 90f)
         g.step(dt, 20_000)
         assertEquals(20_000f, g.now, 1f)
+        // A player that stops telling its place does not hold the notes still.
+        repeat(120) { g.step(dt, 20_000) }
+        assertEquals(20_000f + 120 * dt * 1000f, g.now, 5f)
     }
 
     @Test fun `참참참은 눈치를 보면 이기고 가만히 있으면 세 번 만에 끝난다`() {
