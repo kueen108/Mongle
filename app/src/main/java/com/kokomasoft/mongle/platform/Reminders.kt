@@ -18,6 +18,8 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.kokomasoft.mongle.R
+import com.kokomasoft.mongle.core.Letters
+import com.kokomasoft.mongle.core.Moment
 import com.kokomasoft.mongle.core.PetEngine
 import com.kokomasoft.mongle.core.tr
 import java.time.Instant
@@ -59,6 +61,12 @@ class ReminderWorker(context: Context, params: WorkerParameters) : Worker(contex
         // 밤에는 보내지 않고, 한 번 보내면 6시간은 쉰다.
         if (!saved.settings.notify || LocalTime.now().hour !in 9..21) return Result.success()
         val prefs = c.getSharedPreferences("reminder", Context.MODE_PRIVATE)
+        // A letter whose day has come is told once, on that day.
+        val today = Moment(now).day.toString()
+        Letters.due(saved, today).lastOrNull { it.opens == today && it.at > prefs.getLong("letter", 0) }?.let { l ->
+            if (notify(c, 4, saved.name, tr("맡아 둔 편지를 돌려줄 날이에요. 예전의 내가 보낸 편지예요."))) prefs.edit().putLong("letter", l.at).putLong("last", now).apply()
+            return Result.success()
+        }
         if (now - prefs.getLong("last", 0) < TimeUnit.HOURS.toMillis(6)) return Result.success()
 
         val p = PetEngine.tick(saved, now)

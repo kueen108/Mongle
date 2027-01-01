@@ -50,11 +50,17 @@ class Sounds(private val context: Context) {
         else @Suppress("DEPRECATION") (context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator)
 
     private fun buzz(sound: Sfx) {
+        if (sound == Sfx.HEART) {
+            // Two beats the hand can feel. Motors without strength control just get two short ones.
+            val fine = vibrator.hasAmplitudeControl()
+            vibrator.vibrate(if (fine) VibrationEffect.createWaveform(longArrayOf(0, 34, 150, 30), intArrayOf(0, 190, 0, 105), -1) else VibrationEffect.createWaveform(longArrayOf(0, 24, 160, 14), -1))
+            return
+        }
         val ms = when (sound) {
             Sfx.POP, Sfx.CATCH, Sfx.BUBBLE, Sfx.STRETCH -> 10L
             Sfx.COIN, Sfx.GROW, Sfx.LIFE, Sfx.SQUISH, Sfx.BOING -> 28L
             Sfx.OUCH, Sfx.NOPE -> 45L
-            Sfx.MUNCH, Sfx.CHIRP, Sfx.SLEEP, Sfx.DREAM, Sfx.SCRATCH -> return
+            Sfx.MUNCH, Sfx.CHIRP, Sfx.SLEEP, Sfx.DREAM, Sfx.SCRATCH, Sfx.HEART -> return
         }
         vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
     }

@@ -82,6 +82,9 @@ fun PetStage(
     onBuddy: () -> Unit = {},
     /** 볼을 잡아 늘이는 동안 얼마나 늘어났는지, 놓으면 null과 놓기 전까지 늘어났던 정도. */
     onPull: (Float?, Float) -> Unit = { _, _ -> },
+    /** Called at every heartbeat while the pet is held still, with how long it has been held; null when let go. */
+    onHug: (Float?) -> Unit = {},
+    huggable: Boolean = true,
     /** 벽의 액자를 눌렀다. */
     onFrame: () -> Unit = {},
     /** 액자에 건 펫의 그림. */
@@ -100,6 +103,8 @@ fun PetStage(
     val shown by rememberUpdatedState(hung)
     val pulled by rememberUpdatedState(onPull)
     val kept by rememberUpdatedState(pet)
+    val held by rememberUpdatedState(onHug)
+    val mayHug by rememberUpdatedState(huggable)
     val washing by rememberUpdatedState(foam != null)
     var pressed by remember { mutableStateOf(false) }
     fun live(dt: Float) {
@@ -108,6 +113,7 @@ fun PetStage(
         if (tight != pressed) { pressed = tight; squeeze(tight) }
         anim.pinch = if (kept.sleeping || washing) 0f else depth.pinch
         anim.step(dt)
+        if (anim.thump) { anim.thump = false; if (anim.hugging) held(anim.hugT) }
         val shape = petShape(kept.stage)
         val hat = if (kept.worn[Slot.HAT] != null) 10f else 0f
         room.pinch = depth.pinch
@@ -208,9 +214,24 @@ fun PetStage(
                     var moved = 0f
                     var inside = near(down.position)
                     val startedInside = inside
+                    val canHug = inside && mayHug && !scrubbing && anim.eating == null
+                    var still = canHug
+                    val rest = HashMap<PointerId, Offset>()
+                    rest[down.id] = down.position
+                    var clock = down.uptimeMillis
+                    val landed = clock
                     while (true) {
-                        val e = awaitPointerEvent()
+                        // A hand that stays still is a hug. No event comes while nothing moves, so wait with a limit.
+                        val e = if (still) withTimeoutOrNull((HUG_AFTER - (clock - landed)).coerceAtLeast(1)) { awaitPointerEvent() } else awaitPointerEvent()
+                        if (e == null) { anim.petting = false; hugged(anim, held, size.width * 0.45f); return@awaitEachGesture }
+                        clock = e.changes.maxOf { it.uptimeMillis }
                         val two = e.changes.filter { it.pressed }
+                        // A palm lands as several fingers, one after another.
+                        if (still) {
+                            for (c in two) { if (c.id !in rest) rest[c.id] = c.position; if ((c.position - rest.getValue(c.id)).getDistance() > 11f * u) still = false }
+                            if (still && two.isNotEmpty() && clock - landed >= HUG_AFTER) { hugged(anim, held, size.width * 0.45f); return@awaitEachGesture }
+                            if (still && two.size >= 2) { two.forEach { it.consume() }; continue }
+                        }
                         if (canPull) {
                             // 볼을 바깥으로 끌기 시작하면 늘어난다. 두 손가락을 벌리면 양 볼이 함께 늘어나고, 오므리면 방이 접힌다.
                             val shape = petShape(now.stage)
@@ -263,6 +284,26 @@ fun PetStage(
             anim.frame // 프레임마다 다시 그리기 위한 구독
             drawStage(pet, anim, foam, away, room, depth.pinch, side.toPx())
         }
+    }
+}
+
+/** How long a hand must rest on the pet before it counts as a hug. */
+private const val HUG_AFTER = 750L
+
+/** Stays until every finger leaves, or the hand wanders further than [far]. */
+private suspend fun AwaitPointerEventScope.hugged(anim: PetAnimator, tell: (Float?) -> Unit, far: Float) {
+    anim.hug(true)
+    val from = HashMap<PointerId, Offset>()
+    try {
+        while (true) {
+            val on = awaitPointerEvent().changes.filter { it.pressed }
+            if (on.isEmpty()) break
+            on.forEach { it.consume() }
+            if (on.all { (it.position - from.getOrPut(it.id) { it.position }).getDistance() > far }) break
+        }
+    } finally {
+        anim.hug(false)
+        tell(null)
     }
 }
 
@@ -331,6 +372,7 @@ private fun DrawScope.drawStage(pet: PetState, anim: PetAnimator, foam: Float?, 
 
     if (pet.sleeping) drawNightVeil(1f, spill)
     if (anim.glow > 0.01f) drawStageLights(anim.glow, anim.beat, anim.time, spill)
+    if (anim.warm > 0.01f) drawWarmth(anim, o, k, spill)
     for (s in POOP_SPOTS.take(pet.poops).filter { it.y < 30f }) drawPoop(Offset(stand.x + s.x * u, stand.y + s.y * u), 1.15f * u, anim.time)
 
     val (front, back) = room.sprites.sortedBy { it.z }.partition { it.z > 0f || it.mode == Sprite.Mode.ON_HEAD || it.mode == Sprite.Mode.HELD }
@@ -356,6 +398,7 @@ private fun DrawScope.drawStage(pet: PetState, anim: PetAnimator, foam: Float?, 
         val shape = petShape(pet.stage)
         drawBlanket(o, k, shape.halfWidth, shape.height, anim.pose.squash * 20f)
     }
+    if (anim.warm > 0.01f) drawHeartlight(anim, petShape(pet.stage).height, o, k)
     if (foam != null) drawTub(stand, k, foam, anim.time)
     for (s in front) drawSprite(s, stand, u)
     for (s in POOP_SPOTS.take(pet.poops).filter { it.y >= 30f }) drawPoop(Offset(stand.x + s.x * u, stand.y + s.y * u), 1.15f * u, anim.time)
@@ -376,6 +419,22 @@ private fun DrawScope.drawStage(pet: PetState, anim: PetAnimator, foam: Float?, 
         val a = (0.30f * pinch).coerceIn(0f, 0.36f)
         drawRect(Brush.horizontalGradient(0f to Color(0xFF6B4034).copy(alpha = a), 0.34f to Color.Transparent, 0.66f to Color.Transparent, 1f to Color(0xFF6B4034).copy(alpha = a), startX = -spill, endX = size.width + spill), Offset(-spill, 0f), Size(size.width + spill * 2, size.height))
     }
+}
+
+/** The room goes dark and only the warmth around the pet is left. It breathes with the heartbeat. */
+private fun DrawScope.drawWarmth(anim: PetAnimator, o: Offset, k: Float, spill: Float) {
+    val a = anim.warm
+    drawRect(Color(0xFF2A1420).copy(alpha = 0.80f * a), Offset(-spill, -size.height * 0.3f), Size(size.width + spill * 2, size.height * 1.6f))
+    val c = Offset(o.x, o.y - 62f * k); val r = (185f + 26f * anim.pulse) * k
+    drawCircle(Brush.radialGradient(0f to Color(0xFFFFD9B0).copy(alpha = 0.85f * a), 0.45f to Color(0xFFFF9F8A).copy(alpha = 0.42f * a), 1f to Color(0x00FF8A80), center = c, radius = r), r, c)
+}
+
+/** The heart shows faintly through the soft body. */
+private fun DrawScope.drawHeartlight(anim: PetAnimator, height: Float, o: Offset, k: Float) {
+    val a = anim.warm; val b = anim.pulse
+    val c = Offset(o.x, o.y - (height * 0.17f + anim.pose.lift) * k); val r = (34f + 22f * b) * k
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFFF6F86).copy(alpha = (0.26f + 0.34f * b) * a), Color(0x00FF6F86)), c, r), r, c)
+    drawHeart(c, (9.5f + 4f * b) * k, Color(0xFFFF5F7C).copy(alpha = (0.34f + 0.46f * b) * a))
 }
 
 /** 방이 어두워지고 색색의 조명이 박자에 맞춰 흔들린다. 펫과 친구들은 이 위에 그려서 빛을 받는다. */

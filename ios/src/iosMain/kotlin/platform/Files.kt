@@ -19,7 +19,10 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.writeToFile
 import platform.darwin.DISPATCH_QUEUE_PRIORITY_DEFAULT
+import platform.darwin.DISPATCH_TIME_NOW
+import platform.darwin.dispatch_after
 import platform.darwin.dispatch_async
+import platform.darwin.dispatch_time
 import platform.darwin.dispatch_get_global_queue
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_queue_create
@@ -28,6 +31,8 @@ import platform.darwin.dispatch_queue_create
 const val GROUP = "group.com.kokomasoft.mongle"
 
 fun onMain(work: () -> Unit) = dispatch_async(dispatch_get_main_queue(), work)
+/** Runs [work] on the main thread after [seconds]. */
+fun later(seconds: Double, work: () -> Unit) = dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (seconds * 1e9).toLong()), dispatch_get_main_queue(), work)
 fun aside(work: () -> Unit) = dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u), work)
 
 object Files {

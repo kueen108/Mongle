@@ -55,6 +55,11 @@ class Sounds {
         Sfx.POP, Sfx.CATCH, Sfx.BUBBLE, Sfx.STRETCH -> light.impactOccurred()
         Sfx.COIN, Sfx.GROW, Sfx.LIFE, Sfx.SQUISH, Sfx.BOING -> soft.impactOccurred()
         Sfx.OUCH, Sfx.NOPE -> firm.impactOccurred()
+        Sfx.HEART -> {
+            // Two beats the hand can feel.
+            soft.impactOccurredWithIntensity(1.0)
+            later(0.18) { soft.impactOccurredWithIntensity(0.55) }
+        }
         Sfx.MUNCH, Sfx.CHIRP, Sfx.SLEEP, Sfx.DREAM, Sfx.SCRATCH -> Unit
     }
 }

@@ -24,6 +24,9 @@ enum class Spark { HEART, NOTE, CRUMB, BUBBLE, STAR, ZZZ, SWEAT }
 /** 음표의 색. */
 val NOTE_COLORS = listOf(0xFF8C7BD8, 0xFFFF7F93, 0xFFFFB03A, 0xFF4FB286, 0xFF4BA3E3)
 
+/** Held this long (seconds), the pet falls asleep in the hand. */
+const val HUG_SLEEP = 24f
+
 /** 위치 단위는 펫 좌표(몸 너비 약 160), 원점은 방석 가운데 바닥. */
 class Particle(val kind: Spark, var x: Float, var y: Float, var vx: Float, var vy: Float, val life: Float, val size: Float, val spin: Float) {
     var age = 0f
@@ -79,6 +82,21 @@ class PetAnimator(private val random: Random = Random.Default) {
     fun sing(s: Synth.Show?) { show = s; showT = 0f; sungNow = -1; if (s != null) { clip = Clip.NONE; hopsLeft = 0; targetX = 0f } }
     /** 실제로 소리 난 자리에 맞춘다. 조금 어긋난 것은 스르르 따라붙는다. */
     fun hearAt(ms: Int) { val t = ms / 1000f; showT = if (abs(t - showT) > 0.12f) t else showT + (t - showT) * 0.08f }
+
+    /** Held still in the owner's hand. [hugT] is for how long, [warm] how dark and warm the room has become. */
+    var hugging = false; private set
+    var hugT = 0f; private set
+    var warm = 0f; private set
+    /** Rises with each heartbeat and falls right after. */
+    var pulse = 0f; private set
+    private var heart = 0f
+    /** Set at each heartbeat; whoever reads it plays it. */
+    var thump = false
+
+    fun hug(on: Boolean) { if (on == hugging) return; hugging = on; if (on) { hugT = 0f; heart = 0.7f; petting = false; hopsLeft = 0; clip = Clip.NONE; targetX = x; squashV += 1.2f } }
+
+    /** Beats per second. Fast at first, slower the longer it is held, slowest in sleep. */
+    private val rate get() = if (sleeping) 0.82f else 1.62f - 0.72f * (hugT / HUG_SLEEP).coerceIn(0f, 1f)
 
     private var squash = 0f
     private var squashV = 0f
@@ -191,6 +209,13 @@ class PetAnimator(private val random: Random = Random.Default) {
         ear += earV * dt
 
         taffy.step(dt)
+        warm = ease(warm, if (hugging) 1f else 0f, if (hugging) 1.6f else 2.6f, dt)
+        if (hugging) {
+            hugT += dt; heart += dt * rate
+            if (heart >= 1f) { heart -= 1f; thump = true; if (hugT > 2f && !sleeping && random.nextInt(2) == 0) burst(Spark.HEART, 1, x, -112f) }
+        }
+        // Lub, then a softer dub.
+        pulse = if (!hugging) ease(pulse, 0f, 6f, dt) else { val s = heart / rate; exp(-9f * s) * min(1f, s / 0.03f) + if (s > 0.19f) 0.6f * exp(-9f * (s - 0.19f)) else 0f }
         glow = ease(glow, if (lights) 1f else 0f, 3f, dt)
         if (show != null) { showT += dt; x = ease(x, 0f, 4f, dt) }
 
@@ -237,6 +262,7 @@ class PetAnimator(private val random: Random = Random.Default) {
             nextGaze = 0.9f + random.nextFloat() * 2.6f
         }
         nextIdle -= dt
+        if (hugging) { targetX = x; return }
         if (roaming || pinch > 0.3f || taffy.active || show != null || hearing != null) return
         if (nextIdle > 0f || eating != null || bathing || petting || talking || clip != Clip.NONE) return
         nextIdle = 3.2f + random.nextFloat() * 4.5f
@@ -264,7 +290,7 @@ class PetAnimator(private val random: Random = Random.Default) {
             earSwing = ear.coerceIn(-1.6f, 1.6f), tailSwing = tail, dirt = dirt,
         )
         if (sleeping) {
-            return base.copy(squash = base.squash + 0.10f, lookX = 0f, lookY = 0.3f, eyes = Eyes.CLOSED, mouth = Mouth.SMILE, blush = 0.75f)
+            return base.copy(squash = base.squash + 0.10f + 0.022f * pulse * warm, lookX = 0f, lookY = 0.3f, eyes = Eyes.CLOSED, mouth = Mouth.SMILE, blush = 0.75f)
         }
 
         var p = when (feel) {
@@ -280,6 +306,11 @@ class PetAnimator(private val random: Random = Random.Default) {
         if (talking) p = p.copy(mouth = Mouth.OPEN, mouthOpen = 0.25f + 0.55f * abs(sin(time * 9f)))
         if (petAmount > 0.35f) {
             p = p.copy(eyes = Eyes.HAPPY, mouth = Mouth.OMEGA, blush = 1f, squash = p.squash + 0.05f * petAmount, tilt = 4f * sin(time * 5f) * petAmount, armL = 0f, armR = 0f)
+        }
+        if (hugging) {
+            // First it looks up in surprise, then melts, then its eyes close.
+            val melt = ((hugT - 1.2f) / 2f).coerceIn(0f, 1f); val drowsy = hugT > HUG_SLEEP * 0.55f
+            p = p.copy(eyes = if (melt < 0.3f) Eyes.SPARKLE else if (drowsy) Eyes.CLOSED else Eyes.HAPPY, mouth = if (drowsy) Mouth.SMILE else Mouth.OMEGA, mouthOpen = 0f, blush = 1f, blink = 0f, squash = p.squash + 0.07f * melt + 0.030f * pulse, tilt = 2.4f * sin(time * 1.1f) * melt, armL = 0.25f * melt, armR = 0.25f * melt, lookX = 0f, lookY = -0.5f * (1f - melt))
         }
         hearing?.let { h ->
             // 귀를 쫑긋하고, 들리는 음을 따라 몸이 늘었다 줄었다 한다.

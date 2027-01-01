@@ -20,7 +20,7 @@ import com.kokomasoft.mongle.core.Food
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class Glyph { FOOD, PLAY, BATH, SLEEP, SUN, CHAT, CLOSET, DIARY, GEAR, COIN, HEART, SMILE, DROP, BOLT, SEND, CLOSE, CHECK, BURR, ALBUM, QUEST, TRAVEL, FLAG, LOCK, SHARE, CRAYON, CAMERA, PICTURE, SONG, STOP }
+enum class Glyph { FOOD, PLAY, BATH, SLEEP, SUN, CHAT, CLOSET, DIARY, GEAR, COIN, HEART, SMILE, DROP, BOLT, SEND, CLOSE, CHECK, BURR, ALBUM, QUEST, TRAVEL, FLAG, LOCK, SHARE, CRAYON, CAMERA, PICTURE, SONG, STOP, FILM, LETTER }
 
 private fun pen(w: Float) = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)
 private fun DrawScope.ink(p: Path, fill: Color, line: Color, w: Float = 3.2f) { drawPath(p, fill); drawPath(p, line, style = pen(w)) }
@@ -78,6 +78,21 @@ fun DrawScope.drawGlyph(g: Glyph, center: Offset, s: Float, tint: Color = InkBro
                 for (o in listOf(Offset(-12.5f, 13f), Offset(9.5f, 8f))) rotate(-18f, o) { ink(oval(o.x, o.y, 6.6f, 5.2f), f, l) }
             }
             Glyph.STOP -> { drawRoundRect(Color(0xFFC75468), Offset(-13f, -13f), Size(26f, 26f), CornerRadius(7f)); drawRoundRect(Color(0xFFFF9FAE), Offset(-10f, -10f), Size(20f, 20f), CornerRadius(4.5f)) }
+            Glyph.FILM -> {
+                val l = Color(0xFF7A5A4C)
+                drawRoundRect(l, Offset(-20f, -8f), Size(40f, 26f), CornerRadius(6f)); drawRoundRect(Color(0xFFFFE3B4), Offset(-17f, -5f), Size(34f, 20f), CornerRadius(3.5f))
+                drawStar(Offset(0f, 5f), 7f, Color(0xFFFFB35C))
+                rotate(-12f, Offset(-20f, -9f)) {
+                    drawRoundRect(l, Offset(-20f, -18f), Size(40f, 10f), CornerRadius(3f))
+                    for (i in 0..3) drawLine(Color(0xFFFFF3DE), Offset(-15f + i * 10f, -10.5f), Offset(-11f + i * 10f, -15.5f), 3.4f, StrokeCap.Round)
+                }
+            }
+            Glyph.LETTER -> {
+                val l = Color(0xFFC77A6A)
+                drawRoundRect(l, Offset(-20f, -14f), Size(40f, 29f), CornerRadius(6f)); drawRoundRect(Color(0xFFFFEBDD), Offset(-17f, -11f), Size(34f, 23f), CornerRadius(3.5f))
+                drawPath(Path().apply { moveTo(-16f, -10f); lineTo(0f, 3f); lineTo(16f, -10f) }, l, style = pen(3f))
+                drawHeart(Offset(0f, 3f), 6f, Color(0xFFFF7F93))
+            }
             Glyph.CAMERA -> {
                 val l = Color(0xFF7A6BB8)
                 drawRoundRect(l, Offset(-9f, -18f), Size(18f, 12f), CornerRadius(5f))

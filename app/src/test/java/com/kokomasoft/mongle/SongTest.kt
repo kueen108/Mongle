@@ -14,6 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
 
 class SongTest {
     /** 사람처럼 흔들리고 미끄러지고 숨소리가 섞인 콧노래. 음과 박자. */
@@ -53,7 +54,7 @@ class SongTest {
             val s = write(hum(star, off, seed = seed))!!
             assertEquals("off $off", star.map { it.first - 60 }, shape(s))
             assertFalse(s.minor)
-            assertEquals((Math.round(60 + off)).mod(12), s.root)
+            assertEquals((60 + off).roundToInt().mod(12), s.root)
         }
     }
 

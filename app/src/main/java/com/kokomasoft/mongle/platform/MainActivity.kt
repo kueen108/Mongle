@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
         val font = FontFamily(Font(fontFile(Words.lang)))
         setContent {
             val m = vm.game
-            val busy = m.welcome || m.sketching || m.singing != null || m.drawingOpen || m.dreaming != null || m.panel != null || m.playing != null || m.postcard != null || m.hatching || m.foam != null || m.grewTo != null
+            val busy = m.welcome || m.sketching || m.singing != null || m.drawingOpen || m.film != null || m.desk != null || m.dreaming != null || m.panel != null || m.playing != null || m.postcard != null || m.hatching || m.foam != null || m.grewTo != null
             BackHandler(busy) { m.back() }
             MongleApp(m, font, WindowInsets.systemBars.asPaddingValues(), WindowInsets.ime.asPaddingValues().calculateBottomPadding())
         }

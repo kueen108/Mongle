@@ -26,11 +26,14 @@ import com.kokomasoft.mongle.core.Deed
 import com.kokomasoft.mongle.core.DiaryPage
 import com.kokomasoft.mongle.core.Dream
 import com.kokomasoft.mongle.core.Dreams
+import com.kokomasoft.mongle.core.Films
 import com.kokomasoft.mongle.core.Food
 import com.kokomasoft.mongle.core.Game
 import com.kokomasoft.mongle.core.Ink
 import com.kokomasoft.mongle.core.Korean
 import com.kokomasoft.mongle.core.Lang
+import com.kokomasoft.mongle.core.Letter
+import com.kokomasoft.mongle.core.Letters
 import com.kokomasoft.mongle.core.Lines
 import com.kokomasoft.mongle.core.Mind
 import com.kokomasoft.mongle.core.Moment
@@ -47,6 +50,7 @@ import com.kokomasoft.mongle.core.Quest
 import com.kokomasoft.mongle.core.RoomTheme
 import com.kokomasoft.mongle.core.SKIP_QUESTION
 import com.kokomasoft.mongle.core.Settings
+import com.kokomasoft.mongle.core.Shot
 import com.kokomasoft.mongle.core.Sketchbook
 import com.kokomasoft.mongle.core.Songs
 import com.kokomasoft.mongle.core.Ear
@@ -55,6 +59,7 @@ import com.kokomasoft.mongle.core.Painter
 import com.kokomasoft.mongle.core.Species
 import com.kokomasoft.mongle.core.Stage
 import com.kokomasoft.mongle.core.Tint
+import com.kokomasoft.mongle.core.Wait
 import com.kokomasoft.mongle.core.Words
 import com.kokomasoft.mongle.core.tr
 import com.kokomasoft.mongle.port.nowMillis
@@ -70,7 +75,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 enum class Panel { FOOD, PLAY, CHAT, CLOSET, DIARY, ALBUM, QUEST, TRAVEL, SETTINGS, ROAM }
 
-enum class Sfx { POP, MUNCH, COIN, BUBBLE, CHIRP, SLEEP, GROW, NOPE, CATCH, OUCH, LIFE, SQUISH, DREAM, STRETCH, BOING, SCRATCH }
+enum class Sfx { POP, MUNCH, COIN, BUBBLE, CHIRP, SLEEP, GROW, NOPE, CATCH, OUCH, LIFE, SQUISH, DREAM, STRETCH, BOING, SCRATCH, HEART }
 
 /** 보호자가 보여 준 사진. 화면에 잠깐 띄우고 AI에게 한 번 보낼 뿐 어디에도 저장하지 않는다. */
 class Photo(val image: ImageBitmap, val jpeg: ByteArray)
@@ -80,6 +85,9 @@ enum class Ears { OPEN, DENIED, BROKEN }
 
 /** 노래를 배우고 부르는 차례. */
 enum class Singing { READY, LISTEN, LEARN, SING, DONE }
+
+/** What the letter desk is doing. */
+enum class Desk { WRITE, SEAL, OPEN }
 
 /** 저장, 비밀 키, 소리처럼 기기에 닿는 일은 이 인터페이스 너머에 둔다. */
 interface Device {
@@ -327,7 +335,7 @@ class GameModel(
         }
     }
 
-    private fun free() = !thinking && !outside && panel != Panel.CHAT && !sketching && pet?.sleeping == false && pet?.trip == null && postcard == null && playing == null && foam == null && singing == null && !drawingOpen && anim.eating == null
+    private fun free() = !thinking && !outside && panel != Panel.CHAT && !sketching && pet?.sleeping == false && pet?.trip == null && postcard == null && playing == null && foam == null && singing == null && !drawingOpen && anim.eating == null && film == null && desk == null && !anim.hugging
 
     /** 먼저 건 말도 대화로 남겨야 보호자의 대꾸를 알아듣는다. */
     private fun speakFirst(r: PetReply, ai: Boolean = false) {
@@ -402,6 +410,7 @@ class GameModel(
     fun pause() {
         ticker?.cancel()
         if (singing != null) closeSong()
+        if (film != null) closeFilm()
         hushCroon()
         device.music(false)
         device.motion(false, depth::gravity, depth::fold)
@@ -417,7 +426,7 @@ class GameModel(
         clock = t
         Moment(t).let { hour = it.hour; month = it.day.month }
         val p = pet ?: return
-        var next = PetEngine.settleForm(PetEngine.tick(p, t))
+        var next = Films.recall(PetEngine.settleForm(PetEngine.tick(p, t)))
         PetEngine.arrive(next, t)?.let {
             next = it
             panel = null
@@ -536,6 +545,8 @@ class GameModel(
         sketching -> { if (!bringing) closeSketch(); true }
         singing != null -> { closeSong(); true }
         drawingOpen -> { closeEasel(); true }
+        film != null -> { closeFilm(); true }
+        desk != null -> { closeDesk(); true }
         dreaming != null -> { closeDream(); true }
         postcard != null -> { closePostcard(); true }
         hatching -> { hatching = false; true }
@@ -644,7 +655,7 @@ class GameModel(
     /** 접거나 오므려서 펫이 끼였다가 풀려난다. */
     fun squeezed(on: Boolean) {
         val p = pet ?: return
-        if (p.sleeping || p.trip != null || outside || foam != null || sketching || dreaming != null || singing != null || drawingOpen) return
+        if (p.sleeping || p.trip != null || outside || foam != null || sketching || dreaming != null || singing != null || drawingOpen || film != null || desk != null) return
         if (on) {
             squeezedAt = device.now()
             sfx(Sfx.SQUISH)
@@ -872,6 +883,172 @@ class GameModel(
 
     fun shareDrawing(image: ImageBitmap) { pet?.let { device.shareDrawing(it, image) } }
 
+    // ---- The film of the two of us ----
+
+    /** The film being shown. */
+    var film by mutableStateOf<List<Shot>?>(null); private set
+    /** Its music. Null while it is being made, and in a silent film. */
+    var score by mutableStateOf<Synth.Show?>(null); private set
+    /** The reel is turning. */
+    var rolling by mutableStateOf(false); private set
+    private var filmJob: Job? = null
+    /** Where the music is, in milliseconds. Negative when there is none. */
+    val filmAt get() = if (film != null && score != null) device.songAt else -1
+
+    /** The pet has a film to offer today. */
+    val ticket get() = pet?.let { !it.sleeping && it.trip == null && Films.due(it, clock) } == true
+
+    fun openFilm() {
+        val p = pet ?: return
+        PetEngine.canSing(p)?.let { refuse(it); return }
+        hushCroon()
+        sfx(Sfx.POP)
+        panel = null
+        bubbleJob?.cancel(); bubble = null; anim.talking = false
+        device.music(false)
+        film = Films.of(p, device.now()) { !LocalBrain.inCrisis(it) }
+        roll()
+    }
+
+    /** From the first picture. */
+    fun roll() {
+        val p = pet ?: return
+        val shots = film ?: return
+        filmJob?.cancel()
+        device.endSong()
+        rolling = false; score = null
+        filmJob = scope.launch {
+            if (!p.settings.sound) { delay(1_200); rolling = true; return@launch }
+            val made = launch { delay(1_200) }
+            val show = withContext(Dispatchers.Default) { Synth.film(p.song, p.voice(), Films.long(shots)) }
+            made.join()
+            if (device.perform(show.wav, true)) score = show
+            rolling = true
+        }
+    }
+
+    /** Watched to the last picture. */
+    fun filmOver() {
+        val p = pet ?: return
+        update(Films.watched(p, device.now()))
+    }
+
+    fun closeFilm() {
+        val p = pet
+        filmJob?.cancel()
+        device.endSong()
+        film = null; score = null; rolling = false
+        if (p == null) return
+        device.music(p.settings.music)
+        // Once opened, the ticket is used even if the owner left early.
+        val seen = p.filmDay == p.ageDays(device.now())
+        update(Films.watched(p, device.now()))
+        if (seen && free()) speak(PetReply(listOf(tr("또 보고 싶으면 일기장을 열어 봐. 영화는 거기 넣어 둘게."), tr("다음 영화에는 오늘도 나오겠다!")).random(), Mood.HAPPY, Act.WIGGLE))
+    }
+
+    // ---- Held in the hand ----
+
+    /** The owner is holding the pet. Everything else on the screen steps back. */
+    var hugging by mutableStateOf(false); private set
+    private var hugStep = 0
+
+    /** Called at each heartbeat with how long the pet has been held, and with null when it is let go. */
+    fun hugged(seconds: Float?) {
+        val p = pet ?: return
+        if (seconds == null) {
+            if (!hugging) return
+            hugging = false
+            if (hugStep == DOZED) { hugStep = 0; tell(tr("{0} 손안에서 잠들었어요.", Korean.i(p.name))); return }
+            val long = hugStep >= 2
+            hugStep = 0
+            if (!p.sleeping && long && !thinking) speak(PetReply(listOf(tr("조금만 더 안아 주지…"), tr("충전 끝! 이제 뭐든 할 수 있어."), tr("아직도 따뜻해.")).random(), Mood.SHY))
+            return
+        }
+        if (!hugging) { hugging = true; hugStep = 0; panel = if (panel == Panel.CHAT) panel else null; hushCroon() }
+        sfx(Sfx.HEART)
+        val quiet = thinking || stirring
+        if (p.sleeping) { if (hugStep == 0) { hugStep = 1; update(PetEngine.hugged(p, p.today)) }; return }
+        when {
+            hugStep == 0 && seconds > 1.6f -> { hugStep = 1; update(PetEngine.hugged(p, p.today)); if (!quiet) speak(PetReply(tr("…따뜻해."), Mood.SHY), voice = false) }
+            hugStep == 1 && seconds > 8f -> { hugStep = 2; if (!quiet) speak(PetReply(tr("들려? 내 심장이 콩닥콩닥해."), Mood.SHY), voice = false) }
+            hugStep == 2 && seconds > 15.5f -> { hugStep = 3; if (!quiet) speak(PetReply(tr("네 손… 졸려…"), Mood.SLEEPY), voice = false) }
+            hugStep == 3 && seconds > HUG_SLEEP -> {
+                hugStep = DOZED
+                panel = null
+                bubbleJob?.cancel(); bubble = null; anim.talking = false
+                update(PetEngine.dozed(p))
+                sfx(Sfx.SLEEP)
+                writeDiary()
+                dream()
+            }
+        }
+    }
+
+    // ---- Letters to the future ----
+
+    var desk by mutableStateOf<Desk?>(null); private set
+    /** The letter being written. Survives the screen being rebuilt. */
+    var draftLetter by mutableStateOf("")
+    /** The letter just handed over, or the one being read. */
+    var letter by mutableStateOf<Letter?>(null); private set
+
+    /** A letter whose day has come. */
+    val arrived get() = pet?.let { p -> if (p.sleeping || p.trip != null) null else Letters.due(p, p.today).firstOrNull() }
+
+    fun writeLetter() {
+        val p = pet ?: return
+        PetEngine.canSing(p)?.let { refuse(it); return }
+        if (Letters.full(p)) { tell(tr("배가 편지로 꽉 찼어요. 읽은 편지를 지우면 더 맡길 수 있어요.")); return }
+        hushCroon()
+        sfx(Sfx.POP)
+        panel = null
+        bubbleJob?.cancel(); bubble = null; anim.talking = false
+        letter = null
+        desk = Desk.WRITE
+    }
+
+    fun sealLetter(wait: Wait) {
+        val p = pet ?: return
+        if (desk != Desk.WRITE || draftLetter.isBlank()) return
+        val n = Letters.keep(p, draftLetter, wait, device.now())
+        if (n === p) return
+        update(n)
+        letter = n.letters.last()
+        draftLetter = ""
+        desk = Desk.SEAL
+    }
+
+    fun openLetter(l: Letter) {
+        val p = pet ?: return
+        hushCroon()
+        sfx(Sfx.DREAM)
+        panel = null
+        bubbleJob?.cancel(); bubble = null; anim.talking = false
+        letter = l
+        desk = Desk.OPEN
+        if (!l.read) update(Letters.open(p, l))
+    }
+
+    /** Takes a letter away for good, read or not. */
+    fun dropLetter(l: Letter) {
+        val p = pet ?: return
+        sfx(Sfx.POP)
+        update(Letters.drop(p, l))
+        if (letter?.at == l.at) { desk = null; letter = null }
+        tell(tr("편지를 지웠어요."))
+    }
+
+    fun closeDesk() {
+        val was = desk; val l = letter
+        desk = null; letter = null
+        if (l == null || !free()) return
+        if (was == Desk.SEAL) {
+            // Words that heavy should not simply be put away for a year.
+            if (LocalBrain.inCrisis(l.text)) scope.launch { pet?.let { p -> speakFirst(local.reply(p, l.text, device.now())) } }
+            else speak(PetReply(tr("걱정 마. 그날까지 꼭 갖고 있을게."), Mood.HAPPY, Act.NOD))
+        } else if (was == Desk.OPEN) speak(PetReply(listOf(tr("그때의 너도, 지금의 너도 좋아."), tr("나 잘 갖고 있었지?")).random(), Mood.HAPPY, Act.WIGGLE))
+    }
+
     // ---- 늘어나는 볼 ----
 
     private var notch = 0
@@ -879,7 +1056,7 @@ class GameModel(
     /** 볼을 잡아당기는 동안 [reach]만큼 늘어났다. 놓으면 null. */
     fun pulled(reach: Float?, most: Float) {
         val p = pet ?: return
-        val quiet = thinking || stirring || panel != null || singing != null || drawingOpen
+        val quiet = thinking || stirring || panel != null || singing != null || drawingOpen || hugging
         if (reach != null) {
             val n = (reach * 4f).toInt()
             if (n > notch) {
@@ -1302,7 +1479,7 @@ class GameModel(
         val p = pet ?: return
         foldJob?.cancel()
         missed = null
-        update(p.copy(chat = emptyList(), story = "", storyAt = 0, thought = "", aside = "", question = null, lines = Lines()))
+        update(p.copy(chat = emptyList(), hello = Films.FORGOTTEN, story = "", storyAt = 0, thought = "", aside = "", question = null, lines = Lines()))
         tell(tr("지난 대화를 모두 잊었어요."))
     }
 
@@ -1449,5 +1626,7 @@ class GameModel(
     private companion object {
         /** AI가 먼저 말을 떠올리는 간격. 앱을 자주 여닫아도 사용량을 아낀다. */
         const val STIR_EVERY = 20 * 60_000L
+        /** The pet fell asleep during this hug. */
+        const val DOZED = 9
     }
 }

@@ -130,6 +130,16 @@ object PetEngine {
         return earn(s.copy(joy = up(s.joy, 10f), drawings = (s.drawings + d).takeLast(Painter.KEEP)), if (first) 6 else 1, Trait.CUDDLY).log(tr("보호자가 보여 준 사진을 크레용으로 그려서 벽에 걸었다"))
     }
 
+    /** Held in the owner's hand. The first hug of the day brings them closer. */
+    fun hugged(s: PetState, today: String): PetState {
+        val first = s.hugDay != today
+        val p = earn(s.copy(joy = up(s.joy, 8f), hugs = s.hugs + 1, hugDay = today), if (first) 6 else 1, Trait.CUDDLY)
+        return if (first) p.log(tr("보호자가 꼭 안아 줬다")) else p
+    }
+
+    /** Fell asleep in the owner's hand. Unlike [sleep] it does not matter how tired the pet was. */
+    fun dozed(s: PetState): PetState = if (busy(s) != null) s else s.copy(sleeping = true, energy = min(s.energy, 94f)).log(tr("보호자의 손안에서 잠들었다"))
+
     fun canPlay(s: PetState): Refusal? = when {
         busy(s) != null -> busy(s)
         s.energy < 14f -> Refusal.TIRED
@@ -198,7 +208,7 @@ object PetEngine {
     fun forget(s: PetState, fact: String): PetState = s.copy(memories = s.memories - fact.trim())
 
     fun PetState.say(fromPet: Boolean, text: String, now: Long, ai: Boolean = false): PetState =
-        copy(chat = (chat + ChatLine(fromPet, text, now, ai)).takeLast(Bond.KEEP))
+        (chat + ChatLine(fromPet, text, now, ai)).let { copy(chat = it.takeLast(Bond.KEEP), hello = hello ?: Films.firstWords(it)) }
 
     fun PetState.log(event: String): PetState = copy(events = (events + event).takeLast(24))
 
@@ -317,12 +327,12 @@ object PetEngine {
 
     private fun PetState.settle(f: Friend, fresh: PetState, friends: List<Friend>, now: Long) = copy(
         name = f.name, species = f.species, stage = f.stage, form = f.form, bornAt = f.bornAt, bond = f.bond, traits = f.traits,
-        favorite = f.favorite, favoriteFound = f.favoriteFound, worn = f.worn, chat = f.chat, story = f.story, storyAt = f.storyAt, thought = f.thought, lines = Lines(), aside = "",
+        favorite = f.favorite, favoriteFound = f.favoriteFound, worn = f.worn, chat = f.chat, story = f.story, storyAt = f.storyAt, thought = f.thought, hello = f.hello, hugs = f.hugs, hugDay = "", filmDay = f.filmDay, lines = Lines(), aside = "",
         fullness = fresh.fullness, joy = fresh.joy, energy = fresh.energy, clean = fresh.clean,
         sleeping = false, poops = 0, poopClock = 0f, lastTick = now, friends = friends,
     )
 
-    private fun PetState.toFriend() = Friend(name, species, stage, form, bornAt, bond, traits, favorite, favoriteFound, worn, chat, story, storyAt, thought)
+    private fun PetState.toFriend() = Friend(name, species, stage, form, bornAt, bond, traits, favorite, favoriteFound, worn, chat, story, storyAt, thought, hello, hugs, filmDay)
 
     const val QUEST_COINS = 15
     const val STAMPS_PER_GIFT = 7

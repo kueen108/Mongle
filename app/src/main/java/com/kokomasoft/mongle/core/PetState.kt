@@ -121,6 +121,15 @@ data class PetState(
     val song: Song? = null,
     /** 펫이 보호자의 사진을 보고 그린 그림. 마지막 것이 방에 걸려 있다. */
     val drawings: List<Drawing> = emptyList(),
+    /** The owner's very first words. Kept apart so that they outlive the trimmed talk. */
+    val hello: ChatLine? = null,
+    /** How many times the pet was held, and the last day it was. */
+    val hugs: Int = 0,
+    val hugDay: String = "",
+    /** Letters the owner wrote to their future self. */
+    val letters: List<Letter> = emptyList(),
+    /** How old the pet was, in days, when the film was last watched. */
+    val filmDay: Int = 0,
     /** 마지막으로 말한 언어. 바뀌면 예전 언어로 떠올려 둔 말을 버린다. */
     val tongue: String = "ko",
 ) {

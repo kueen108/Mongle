@@ -1,5 +1,6 @@
 package com.kokomasoft.mongle.platform
 
+import com.kokomasoft.mongle.core.Letters
 import com.kokomasoft.mongle.core.Moment
 import com.kokomasoft.mongle.core.PetEngine
 import com.kokomasoft.mongle.core.PetState
@@ -25,12 +26,16 @@ object Notices {
     fun plan(p: PetState?, now: Long = nowMillis()) {
         clear()
         if (p == null || !p.settings.notify) return
-        for ((i, n) in notices(p, now).withIndex()) {
+        for ((i, n) in (letters(p, now) + notices(p, now)).withIndex()) {
             val note = UNMutableNotificationContent().apply { setTitle(p.name); setBody(n.second); setSound(UNNotificationSound.defaultSound) }
             val trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(maxOf(1.0, (n.first - now) / 1000.0), false)
             center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier("care_$i", note, trigger), null)
         }
     }
+
+    /** Letters come back on their day, however far away it is. The system keeps at most 64 notices, so only the nearest ones are set. */
+    internal fun letters(p: PetState, now: Long): List<Pair<Long, String>> = p.letters.filter { !it.read }.mapNotNull { Letters.hour(it) }.filter { it > now }.distinct().sorted().take(20)
+        .map { it to tr("맡아 둔 편지를 돌려줄 날이에요. 예전의 내가 보낸 편지예요.") }
 
     /** 밤에는 보내지 않고, 한 번 보내면 6시간은 쉰다. 사흘 넘게 앱을 열지 않으면 더 조르지 않는다. */
     internal fun notices(p: PetState, now: Long): List<Pair<Long, String>> {

@@ -9,6 +9,7 @@ import com.kokomasoft.mongle.core.Species
 import com.kokomasoft.mongle.core.Stage
 import com.kokomasoft.mongle.core.SongNote
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.pow
@@ -47,6 +48,8 @@ object Synth {
         Sfx.DREAM -> listOf(523f, 659f, 988f, 1319f).mapIndexed { i, f -> Note(i * 0.16f, 1.1f, f, f, 0.2f) }
         // 종이에 크레용이 쓱싹 스치는 소리.
         Sfx.SCRATCH -> listOf(Note(0f, 0.13f, 500f, 700f, 0.13f, 0.96f), Note(0.17f, 0.11f, 700f, 460f, 0.10f, 0.96f))
+        // Two soft thumps. High enough for a phone speaker to carry.
+        Sfx.HEART -> listOf(Note(0f, 0.13f, 150f, 84f, 0.5f), Note(0.19f, 0.15f, 128f, 72f, 0.36f))
         Sfx.OUCH -> listOf(Note(0f, 0.24f, 520f, 160f, 0.45f, 0.1f))
     }
 
@@ -72,15 +75,18 @@ object Synth {
         return out
     }
 
+    /** (beat, semitone) of the house melody. */
+    private val TUNE = listOf(
+        0f to 76, 1f to 79, 2f to 84, 3.5f to 83, 4f to 81, 5f to 76, 6f to 79, 8f to 77, 9f to 81, 10f to 84, 11f to 81, 12f to 79, 13.5f to 77, 14f to 74,
+        16f to 76, 17f to 79, 18f to 88, 19f to 86, 20f to 83, 21f to 79, 22f to 76, 24f to 77, 24.5f to 79, 25f to 81, 26f to 84, 27f to 81, 28f to 79, 29f to 83, 30f to 84,
+    )
+
     /** 오르골 소리로 연주하는 배경 음악. 끝의 여운을 처음에 겹쳐서 끊김 없이 되풀이된다. */
     fun lullaby(): ByteArray {
         val beat = 60f / 76f
         // 한 마디에 화음 하나, 여덟 마디. 숫자는 반음(60이 가운데 도).
+        val melody = TUNE
         val chords = listOf(listOf(48, 55, 64), listOf(45, 52, 60), listOf(41, 57, 60), listOf(43, 55, 59), listOf(48, 55, 64), listOf(40, 55, 59), listOf(41, 57, 60), listOf(43, 55, 62))
-        val melody = listOf(
-            0f to 76, 1f to 79, 2f to 84, 3.5f to 83, 4f to 81, 5f to 76, 6f to 79, 8f to 77, 9f to 81, 10f to 84, 11f to 81, 12f to 79, 13.5f to 77, 14f to 74,
-            16f to 76, 17f to 79, 18f to 88, 19f to 86, 20f to 83, 21f to 79, 22f to 76, 24f to 77, 24.5f to 79, 25f to 81, 26f to 84, 27f to 81, 28f to 79, 29f to 83, 30f to 84,
-        )
         fun hz(n: Int) = hz(n.toFloat())
         val list = ArrayList<Note>()
         chords.forEachIndexed { bar, c -> listOf(0f to 0, 1f to 1, 2f to 2, 3f to 1).forEach { (b, i) -> list += Note((bar * 4 + b) * beat, 1.7f, hz(c[i] + 12), hz(c[i] + 12), 0.10f) } }
@@ -158,6 +164,67 @@ object Synth {
         val out = FloatArray((long * RATE).toInt() + RATE / 2)
         sing(out, some.map { Triple(it.at * cell, it.long * cell, it.note + up) }, voice, 0.2f)
         return Show(finish(out), some.map { Sung((it.at * cell * 1000).toInt(), (it.long * cell * 1000).toInt(), high(s, it)) }, s.beat, 0, (long * 1000).toInt(), Int.MAX_VALUE)
+    }
+
+    /** The house melody written down like a hummed one, for a pet that has not been taught a song. */
+    private val LULLABY by lazy {
+        val at = TUNE.map { (it.first * 4).toInt() }
+        Song(TUNE.mapIndexed { i, (_, n) -> SongNote(at[i], ((at.getOrNull(i + 1) ?: 128) - at[i]).coerceAtMost(8), n) }, 760, 0, false)
+    }
+
+    /**
+     * Music for the film, [seconds] long: the song the owner hummed, slowed down for a music box. It comes around until the end,
+     * grows a little each time, and the pet hums along the last time.
+     */
+    fun film(own: Song?, voice: Float, seconds: Float): Show {
+        val s = own ?: LULLABY
+        val beat = (s.beat * 1.18f).coerceIn(560f, 900f) / 1000f; val cell = beat / 4f
+        val chords = Songs.chords(s)
+        val whole = s.bars * 4 * beat
+        val out = FloatArray(((seconds + 1f) * RATE).toInt())
+        val random = Random(5)
+        fun low(n: Int, at: Int) = at + (n - at).mod(12)
+        // The film reel starts to turn.
+        for (i in 0 until 44) knock(out, 0.1f + i * 0.085f, 0.030f * (1f - i / 44f), 1500f + 300f * (i % 2))
+        for (i in 0 until (seconds / 0.35f).toInt()) hiss(out, i * 0.35f, 0.006f, 0.34f, random)
+        // Count back from the end so that the last time ends with the last picture.
+        val end = seconds - 3.2f
+        // A short film starts in the middle of the song, at the beginning of a phrase, rather than being cut off.
+        val phrase = min(4, s.bars) * 4 * beat
+        val begin = end - phrase * maxOf(1, ((end - 2.5f) / phrase).toInt())
+        val times = ceil((end - begin) / whole - 0.01f).toInt()
+        fun from(pass: Int) = end - whole * (times - pass)
+        val home = Chord(0, s.minor).notes(s.root)
+        // Until the melody comes in, the box only touches the home chord.
+        var t = 1.2f; var k = 0
+        while (t < begin - beat * 0.5f) { bell(out, t, low(home[k % 3], 67) + if (k % 4 == 3) 12 else 0, 0.06f); if (k % 4 == 0) pad(out, t, beat * 2, low(home[0], 48), 0.03f); t += beat; k++ }
+        val mid = s.tones.sumOf { it.note * it.long } / s.tones.sumOf { it.long }.toFloat()
+        val up = ((80f - mid) / 12f).roundToInt() * 12
+        val hum = octave(s, voice)
+        for (pass in 0 until times) {
+            val from = from(pass); val last = pass == times - 1
+            for (n in s.tones) {
+                val at = from + n.at * cell
+                if (at < begin - 0.01f) continue
+                bell(out, at, n.note + up, 0.15f)
+                bell(out, at + 0.006f, n.note + up + 12, 0.035f)
+                if (pass % 2 == 1) bell(out, at, Songs.under(s, n, chords) + up, 0.055f)
+            }
+            chords.forEachIndexed { h, c ->
+                val a = from + h * 2 * beat
+                if (a < begin - 0.01f) return@forEachIndexed
+                val own3 = c.notes(s.root)
+                pluck(out, a, low(own3[0], 43), 0.10f, 1.8f, 0.15f)
+                val notes = own3.map { low(it, 64) }.sorted()
+                for (i in 0..3) bell(out, a + i * beat / 2, notes[listOf(0, 1, 2, 1)[i]], 0.045f)
+                if (pass > 0 || last) for (n in own3) pad(out, a, 2 * beat, low(n, 55), 0.018f + 0.006f * min(pass, 3))
+            }
+            if (last) sing(out, s.tones.filter { from + it.at * cell > begin - 0.01f }.map { Triple(from + it.at * cell, it.long * cell, it.note + hum) }, voice, 0.15f)
+        }
+        pluck(out, end, low(home[0], 43), 0.16f, 2.8f, 0.15f)
+        (home.map { low(it, 67) }.sorted() + low(home[0], 79)).forEachIndexed { i, n -> bell(out, end + i * 0.16f, n, 0.11f) }
+        val from = from(times - 1)
+        return Show(finish(out), s.tones.filter { from + it.at * cell > begin - 0.01f }.map { Sung(((from + it.at * cell) * 1000).toInt(), (it.long * cell * 1000).toInt(), high(s, it)) }, (beat * 1000).toInt(), (begin * 1000).toInt(), (seconds * 1000).toInt(), Int.MAX_VALUE)
     }
 
     private fun high(s: Song, t: SongNote): Float { val a = s.tones.minOf { it.note }; val b = s.tones.maxOf { it.note }; return if (a == b) 0.5f else (t.note - a) / (b - a).toFloat() }

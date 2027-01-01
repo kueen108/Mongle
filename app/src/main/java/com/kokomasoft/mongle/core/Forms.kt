@@ -47,6 +47,9 @@ data class Friend(
     val story: String = "",
     val storyAt: Long = 0,
     val thought: String = "",
+    val hello: ChatLine? = null,
+    val hugs: Int = 0,
+    val filmDay: Int = 0,
 )
 
 enum class Game(private val ko: String, private val about: String) {

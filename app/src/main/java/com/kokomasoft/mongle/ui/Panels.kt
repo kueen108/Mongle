@@ -76,6 +76,7 @@ import com.kokomasoft.mongle.core.ChatLine
 import com.kokomasoft.mongle.core.Food
 import com.kokomasoft.mongle.core.Korean
 import com.kokomasoft.mongle.core.Lang
+import com.kokomasoft.mongle.core.Letters
 import com.kokomasoft.mongle.core.Mind
 import com.kokomasoft.mongle.core.Mood
 import com.kokomasoft.mongle.core.PetState
@@ -228,14 +229,17 @@ private val REASONS get() = listOf(tr("불쾌해요"), tr("위험해요"), tr("�
 @Composable
 private fun DiaryPanel(m: GameModel, pet: PetState) {
     if (pet.diary.isEmpty()) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Canvas(Modifier.size(150.dp)) { drawPet(pet, posed(Mood.SLEEPY), Offset(center.x, size.height * 0.9f), size.width / 230f) }
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            Keepsakes(m, pet)
+            Spacer(Modifier.height(20.dp))
+            Canvas(Modifier.size(130.dp)) { drawPet(pet, posed(Mood.SLEEPY), Offset(center.x, size.height * 0.9f), size.width / 230f) }
             Spacer(Modifier.height(12.dp))
             CuteText(tr("아직 쓴 일기가 없어요.\n밤에 재우면 오늘 일을 적어 둘 거예요."), 16, Tone.Soft, align = TextAlign.Center)
         }
         return
     }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item(key = "keepsakes") { Keepsakes(m, pet) }
         items(pet.diary.asReversed(), key = { it.day }) { page ->
             Column(Modifier.fillMaxWidth().background(Color(0xFFFFF6EA), RoundedCornerShape(22.dp)).border(2.dp, Tone.Edge, RoundedCornerShape(22.dp)).padding(14.dp)) {
                 var flagged by remember(page.day) { mutableStateOf(false) }
@@ -256,6 +260,45 @@ private fun DiaryPanel(m: GameModel, pet: PetState) {
                 }
                 Spacer(Modifier.height(10.dp))
                 CuteText(page.text, 16)
+            }
+        }
+    }
+}
+
+/** The shelf above the diary: the film of the two of us and the letters to the future. */
+@Composable
+private fun Keepsakes(m: GameModel, pet: PetState) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for ((glyph, label, go) in listOf(Triple(Glyph.FILM, tr("우리 둘의 영화"), m::openFilm), Triple(Glyph.LETTER, tr("미래로 보내는 편지"), m::writeLetter))) {
+            JellyButton(go, label, Modifier.weight(1f).heightIn(min = 92.dp), if (glyph == Glyph.FILM) Color(0xFFFFF0CF) else Color(0xFFFFEEE6), if (glyph == Glyph.FILM) Color(0xFFE5BE82) else Color(0xFFE9B7A4), padding = PaddingValues(8.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    GlyphIcon(glyph, 38.dp)
+                    Spacer(Modifier.height(4.dp))
+                    CuteText(label, 15, align = TextAlign.Center, maxLines = 2)
+                }
+            }
+        }
+    }
+    if (pet.letters.isNotEmpty()) {
+        // A letter goes away only on the second press; it cannot be brought back.
+        var sure by remember { mutableStateOf<Long?>(null) }
+        Column(Modifier.fillMaxWidth().background(Color(0xFFFFF4EA), RoundedCornerShape(22.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
+            val today = pet.today
+            for (l in Letters.due(pet, today) + Letters.waiting(pet, today) + pet.letters.filter { it.read }.sortedByDescending { it.opens }) {
+                val closed = !l.read && l.opens > today
+                val name = Words.monthDay(l.day)
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).heightIn(min = 52.dp).then(if (closed) Modifier else Modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClickLabel = tr("편지 읽기")) { m.openLetter(l) }), verticalAlignment = Alignment.CenterVertically) {
+                        GlyphIcon(if (closed) Glyph.LOCK else Glyph.LETTER, 26.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            CuteText(tr("{0}에 쓴 편지", name), 15)
+                            CuteText(if (closed) tr("{0}일 뒤에 열려요", Letters.left(l, today)) else if (l.read) tr("다시 읽기") else tr("오늘 열 수 있어요!"), 13, if (!closed && !l.read) Tone.Berry else Tone.Soft)
+                        }
+                    }
+                    if (sure == l.at) JellyButton({ sure = null; m.dropLetter(l) }, tr("정말 지우기"), padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) { CuteText(tr("정말 지우기"), 13, Tone.Berry) }
+                    else Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { sure = l.at }.semantics { contentDescription = tr("{0} 지우기", tr("{0}에 쓴 편지", name)) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, 18.dp, tint = Tone.Soft) }
+                }
             }
         }
     }

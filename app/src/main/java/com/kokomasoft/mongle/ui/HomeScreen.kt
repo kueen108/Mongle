@@ -51,6 +51,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
@@ -100,7 +101,7 @@ fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, runn
         PetStage(
             pet, m.anim, DayPhase.of(m.hour), m.foam,
             onStroke = m::stroke, onPoke = m::poke, onPoop = m::poop, onScrub = m::scrub, onVisitor = m::greetVisitor, season = Season.of(m.month), away = m.outside,
-            onSqueeze = m::squeezed, onBuddy = m::touchBuddy, onPull = m::pulled, onFrame = m::openEasel, hung = hung, room = m.playroom, depth = m.depth,
+            onSqueeze = m::squeezed, onBuddy = m::touchBuddy, onPull = m::pulled, onFrame = m::openEasel, onHug = m::hugged, huggable = pet.trip == null && m.singing == null && m.panel != Panel.CLOSET, hung = hung, room = m.playroom, depth = m.depth,
             modifier = Modifier.fillMaxSize().offset { IntOffset(0, -lift.roundToPx()) }, running = running,
         )
 
@@ -126,6 +127,13 @@ fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, runn
 
         if (pet.sleeping && pet.trip == null && !m.outside && m.bubble == null && m.panel == null) DreamBubble(m, Modifier.align(Alignment.TopCenter).offset(y = headTop - 104.dp))
 
+        // Something from the past to show: a letter whose day has come, or the film of the two of us.
+        if (!pet.sleeping && pet.trip == null && !m.outside && m.bubble == null && m.panel == null && !m.thinking && !m.stirring && m.foam == null && !m.hugging && m.anim.eating == null) {
+            val spot = Modifier.align(Alignment.TopCenter).offset(y = maxOf(headTop - 86.dp, top + 6.dp))
+            val letter = m.arrived
+            if (letter != null) LetterTicket(m, letter, spot) else if (m.ticket) FilmTicket(m, spot)
+        }
+
         // 펫이 들여다보는 사진.
         AnimatedVisibility(m.photo != null && m.panel == Panel.CHAT, Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = maxHeight * STAND_AT - u * 60f - 40.dp - lift), enter = scaleIn(spring(Spring.DampingRatioMediumBouncy)) + fadeIn(), exit = scaleOut() + fadeOut()) {
             var last by remember { mutableStateOf<Photo?>(null) }
@@ -139,18 +147,20 @@ fun HomeScreen(m: GameModel, pet: PetState, insets: PaddingValues, ime: Dp, runn
 
         pet.trip?.let { AwayCard(m, pet, it, Modifier.align(Alignment.Center).padding(horizontal = 34.dp)) }
 
+        // The buttons step back while the pet is held.
+        val calm = Modifier.graphicsLayer { m.anim.frame; alpha = 1f - 0.92f * m.anim.warm }
         if (m.singing != null) {
             JellyButton(m::closeSong, tr("닫기"), Modifier.align(Alignment.TopEnd).padding(top = top + 10.dp, end = 14.dp + LocalAside.current).size(52.dp), radius = 26.dp, padding = PaddingValues(0.dp)) { GlyphIcon(Glyph.CLOSE, 24.dp, tint = Tone.Soft) }
             SongBar(m, pet, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 12.dp))
         } else if (m.foam == null) {
-            if (m.panel != Panel.CHAT || raised < 40.dp) Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp + LocalAside.current, top = top + 10.dp)) {
+            if (m.panel != Panel.CHAT || raised < 40.dp) Column(calm.fillMaxWidth().padding(start = 14.dp, end = 14.dp + LocalAside.current, top = top + 10.dp)) {
                 TopBar(m, pet)
                 if (raised < 40.dp) {
                     Spacer(Modifier.height(8.dp))
                     Gauges(pet)
                 }
             }
-            if (m.panel != Panel.CHAT && m.panel != Panel.CLOSET) Column(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 10.dp)) {
+            if (m.panel != Panel.CHAT && m.panel != Panel.CLOSET) Column(calm.align(Alignment.BottomCenter).padding(bottom = bottom + 10.dp)) {
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 JellyButton({ m.openSketch() }, tr("그리기. 그린 그림이 살아나요"), Modifier.size(66.dp, 72.dp), radius = 24.dp, padding = PaddingValues(0.dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
