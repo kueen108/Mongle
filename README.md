@@ -12,7 +12,7 @@ Android Studio로 열거나 `./gradlew installRelease`. 폰에서는 debug보다
 
 | 패키지 | 하는 일 |
 | --- | --- |
-| `core` | 게임 규칙. 자라기는 `Forms.kt`, 여행은 `Travel.kt`, 할 일과 질문은 `Daily.kt`, 대화 기억은 `Bond.kt`, 크레용 그림 알아보기는 `Doodles.kt`, 살아난 그림의 몸은 `Sketch.kt`, 꿈은 `Dream.kt`, 콧노래 알아듣기는 `Song.kt`, 사진을 크레용 획으로 바꾸기는 `Painter.kt`. `PetState`를 받아 새 `PetState`를 돌려주는 순수 함수라 단위 테스트가 쉽다. 수치 조정은 `PetEngine.kt`와 `Items.kt`에서 |
+| `core` | 게임 규칙. 자라기는 `Forms.kt`, 여행은 `Travel.kt`, 할 일과 질문은 `Daily.kt`, 대화 기억은 `Bond.kt`, 크레용 그림 알아보기는 `Doodles.kt`, 살아난 그림의 몸은 `Sketch.kt`, 꿈은 `Dream.kt`, 콧노래 알아듣기는 `Song.kt`, 사진을 크레용 획으로 바꾸기는 `Painter.kt`, 영화에 넣을 장면 고르기는 `Film.kt`, 미래로 보내는 편지는 `Letter.kt`. `PetState`를 받아 새 `PetState`를 돌려주는 순수 함수라 단위 테스트가 쉽다. 수치 조정은 `PetEngine.kt`와 `Items.kt`에서 |
 | `art` | 그림. 캐릭터는 `PetArt.kt`, 자세와 표정 값은 `PetPose.kt` |
 | `ui` | 화면과 `GameModel`. 움직임은 `PetAnimator.kt`의 용수철 물리에서 나온다. 홈 화면에서의 움직임은 `Roam.kt`, 그림은 `RoamArt.kt`. 방의 깊이와 접힘은 `Depth.kt`, 그림 친구들은 `Playroom.kt`(방)와 `Pal.kt`(마실) |
 | `ai` | 오프라인 `LocalBrain`과, 연결한 AI로 생각하는 `Thinker`의 두 구현 `ChatGptBrain`, `ClaudeBrain`. 묻는 말과 답 해석은 `PetPrompt.kt` 한곳에 있다 |
@@ -77,6 +77,20 @@ flowchart LR
 - 늘어나는 볼은 다 그린 펫을 그물(`port/Mesh.kt`)에 입혀 잡은 자리만 끌어당긴다. 얼마나 끌리고 어떻게 돌아오는지는 `Taffy.kt`에 있다.
 - 마이크 소리는 `Ear`가 음높이로 바꾸고 바로 버린다. 파일로 쓰지 않고 음표만 저장한다. 권한은 노래를 처음 가르칠 때 묻는다.
 - 펫이 그릴 사진은 AI를 연결했어도 보내지 않는다. 저장하는 것은 획뿐이고(한 장에 40KB 안팎) 마지막 다섯 장을 간직한다.
+
+## 영화, 안아 주기, 편지
+
+```mermaid
+flowchart LR
+  state["PetState: 첫마디·친구·엽서·그림·기억"] --> shots["Films.of: 실제로 있었던 장면만"] --> screen["FilmScreen"]
+  song["PetState.song (없으면 자장가)"] --> box["Synth.film: 영화 길이에 맞춘 오르골"] --> screen
+  write["LetterScreen"] --> letters["PetState.letters"] --> due["Letters.due: 그날이 되면"] --> home["홈의 편지 표와 알림"]
+```
+
+- 영화에는 기록이 있는 장면만 넣고 AI를 쓰지 않는다. 기억은 "좋아한다"는 것만 글로 보여 주고 나머지는 이름 없는 별로 둔다. 힘든 날의 말(`LocalBrain.inCrisis`)은 넣지 않는다.
+- 첫마디(`hello`)는 대화가 600줄에서 잘려도 남는다. 이미 잘린 대화에서는 "처음"이라고 말하지 않는다. 대화를 지우면 함께 지운다.
+- 안아 주기는 손가락이 0.75초 가만히 있으면 시작한다(`PetStage.hugged`). 심장 박동은 `PetAnimator`가 세고, 박동마다 `Sfx.HEART`가 소리와 진동을 낸다. 24초(`HUG_SLEEP`) 안으면 잠든다.
+- 편지는 AI에 보내지 않는다. 한 달과 1년은 날짜 수가 아니라 같은 날짜에 열린다.
 
 ## 방의 깊이와 접힘
 
