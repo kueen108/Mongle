@@ -412,6 +412,7 @@ class RoamService : Service(), Roam.Host {
                 Surface.ROTATION_270 -> ay to -ax
                 else -> ax to ay
             }
+            r.lean(-sx, sy)
             val way = when {
                 r.pet.settings.tilt.not() -> 0 to 1
                 abs(sy) > 5f && abs(sy) > abs(sx) * 1.5f -> 0 to if (sy > 0) 1 else -1

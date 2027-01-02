@@ -75,7 +75,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 enum class Panel { FOOD, PLAY, CHAT, CLOSET, DIARY, ALBUM, QUEST, TRAVEL, SETTINGS, ROAM }
 
-enum class Sfx { POP, MUNCH, COIN, BUBBLE, CHIRP, SLEEP, GROW, NOPE, CATCH, OUCH, LIFE, SQUISH, DREAM, STRETCH, BOING, SCRATCH, HEART, TAP }
+enum class Sfx { POP, MUNCH, COIN, BUBBLE, CHIRP, SLEEP, GROW, NOPE, CATCH, OUCH, LIFE, SQUISH, DREAM, STRETCH, BOING, SCRATCH, HEART, TAP, SPLASH, BLOW, WHEEZE, TWINKLE }
 
 /** 보호자가 보여 준 사진. 화면에 잠깐 띄우고 AI에게 한 번 보낼 뿐 어디에도 저장하지 않는다. */
 class Photo(val image: ImageBitmap, val jpeg: ByteArray)

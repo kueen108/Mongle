@@ -73,7 +73,7 @@ fun DrawScope.drawRoamer(r: Roam) {
     if (r.guide) { val t = r.guideAge % Roam.GUIDE_BEAT; val up = 1f - smooth(t, 0.15f, 0.45f) + smooth(t, 2.0f, 2.3f); finger(Offset(r.x + 5f, r.y + 7f + 7f * up), 0.86f + 0.07f * up, r.guideShade) }
 }
 
-private fun DrawScope.drawRoamer(r: Roam, pose: PetPose, x: Float, y: Float, unit: Float) {
+internal fun DrawScope.drawRoamer(r: Roam, pose: PetPose, x: Float, y: Float, unit: Float) {
     val p = r.pet
     val still = pose.copy(lift = 0f)
     // 폴짝 뛰는 높이는 몸만 띄운다. 어떤 배경 위에서도 보이게 흰 테를 옅게 두른다.
@@ -143,6 +143,12 @@ private fun DrawScope.box(r: Roam, t: Roam.Toy) {
 /** 화면 전체를 덮는 창. 그림, 말풍선, 메뉴처럼 펫 바깥의 것을 모두 그린다. */
 fun DrawScope.drawStageLayer(r: Roam, text: TextMeasurer, font: FontFamily) {
     val w = r.width; val h = r.height
+    r.show?.let { show ->
+        drawShow(r, show)
+        if (!show.touched) showHint(show, w, text, font)
+        val c = r.closeSpot
+        if (show.shade > 0.4f) { drawCircle(Tone.Edge, 25f, Offset(c.x, c.y + 3f)); drawCircle(Tone.Paper, 24f, Offset(c.x, c.y)); drawGlyph(Glyph.CLOSE, Offset(c.x, c.y), 22f, Tone.Soft) }
+    }
     if (r.menu || r.drawing) drawRect(Tone.Ink.copy(alpha = if (r.drawing) 0.42f else 0.30f), Offset.Zero, Size(w, h))
     r.door?.let { door(it, r) }
     if (r.print > 0f) {
@@ -174,10 +180,13 @@ fun DrawScope.drawStageLayer(r: Roam, text: TextMeasurer, font: FontFamily) {
         }
     }
     if (r.guide) guide(r, text, font)
-    r.bubble?.let { if (!r.menu && !r.drawing && r.big == null) bubble(r, it, text, font) }
+    r.bubble?.let { if (!r.menu && !r.drawing && r.big == null && (r.show?.unit ?: 0f) < r.scale * 1.2f) bubble(r, it, text, font) }
 }
 
 private fun DrawScope.menuIcon(i: Roam.Item, o: Offset) = when (i) {
+    Roam.Item.SEA -> seaIcon(o)
+    Roam.Item.PUFF -> puffIcon(o)
+    Roam.Item.NIGHT -> nightIcon(o)
     Roam.Item.CRAYON -> crayonIcon(o)
     Roam.Item.SNACK -> drawFood(Food.ONIGIRI, o, 32f)
     Roam.Item.HIDE -> hideIcon(o)
@@ -203,7 +212,8 @@ private fun DrawScope.guide(r: Roam, text: TextMeasurer, font: FontFamily) {
     // 카드
     val title = text.measure(androidx.compose.ui.text.AnnotatedString(keepWords(tr("{0} 꾹 눌러 보세요", Korean.eul(r.pet.name)))), TextStyle(fontFamily = font, fontSize = 18.sp, lineHeight = 23.sp, color = Tone.Ink, textAlign = TextAlign.Center), constraints = Constraints(maxWidth = 250))
     val sub = text.measure(androidx.compose.ui.text.AnnotatedString(keepWords(tr("누르고 있으면 메뉴가 열려요"))), TextStyle(fontFamily = font, fontSize = 14.sp, lineHeight = 19.sp, color = Tone.Soft, textAlign = TextAlign.Center), constraints = Constraints(maxWidth = 250))
-    val w = min(r.width - 24f, 286f); val h = 16f + title.size.height + 3f + sub.size.height + 10f + 58f + 12f
+    val rows = (Roam.Item.entries.size + Roam.MENU_WIDE - 1) / Roam.MENU_WIDE
+    val w = min(r.width - 24f, 286f); val h = 16f + title.size.height + 3f + sub.size.height + 10f + 64f * rows + 6f
     val x0 = (r.x - w / 2).coerceIn(12f, maxOf(12f, r.width - w - 12f))
     val above = r.y - ring - 22f - h > 34f
     val y0 = if (above) r.y - ring - 22f - h else r.y + ring + 64f
@@ -211,10 +221,12 @@ private fun DrawScope.guide(r: Roam, text: TextMeasurer, font: FontFamily) {
     drawRoundRect(Tone.Edge.copy(alpha = a), Offset(x0, y0 + 3f), Size(w, h), c); drawRoundRect(Tone.Paper.copy(alpha = a), Offset(x0, y0), Size(w, h), c)
     drawText(title, topLeft = Offset(x0 + (w - title.size.width) / 2, y0 + 16f), alpha = a)
     drawText(sub, topLeft = Offset(x0 + (w - sub.size.width) / 2, y0 + 19f + title.size.height), alpha = a)
-    val row = y0 + h - 12f - 58f
+    val first = y0 + h - 6f - 64f * rows
     for (i in Roam.Item.entries) {
-        val k = (shown * 1.6f - i.ordinal * 0.2f).coerceIn(0f, 1f).let { it * (1.45f - 0.45f * it) }
-        val at = Offset(x0 + w * (i.ordinal + 0.5f) / Roam.Item.entries.size, row + 20f)
+        val k = (shown * 1.6f - i.ordinal * 0.1f).coerceIn(0f, 1f).let { it * (1.45f - 0.45f * it) }
+        val row = first + 64f * (i.ordinal / Roam.MENU_WIDE)
+        val inRow = min(Roam.MENU_WIDE, Roam.Item.entries.size - i.ordinal / Roam.MENU_WIDE * Roam.MENU_WIDE)
+        val at = Offset(x0 + w / 2 + w / Roam.MENU_WIDE * (i.ordinal % Roam.MENU_WIDE - (inRow - 1) / 2f), row + 20f)
         drawCircle(Color(0xFFFBEBDD).copy(alpha = a), 21f, at)
         if (k * a > 0.05f) { scale(k * a, k * a, at) { menuIcon(i, at) }; if (k > 0.6f) word(text, font, i.label, 12f, Tone.Ink.copy(alpha = a), Offset(at.x, row + 51f)) }
     }
@@ -286,6 +298,40 @@ private fun DrawScope.crayonIcon(o: Offset) = rotate(38f, o) {
     drawPath(tip, c.main); drawPath(tip, c.dark, style = pen(1.8f))
     drawRoundRect(c.main, Offset(o.x - 7f, o.y - 8f), Size(14f, 24f), CornerRadius(3f)); drawRect(Tone.Paper, Offset(o.x - 7f, o.y - 3f), Size(14f, 12f)); drawHeart(Offset(o.x, o.y + 3f), 3.6f, c.main)
     drawRoundRect(c.dark, Offset(o.x - 7f, o.y - 8f), Size(14f, 24f), CornerRadius(3f), style = pen(1.8f))
+}
+
+/** Says what the fingers can do, until they do it. */
+private fun DrawScope.showHint(s: Show, w: Float, text: TextMeasurer, font: FontFamily) {
+    val m = text.measure(androidx.compose.ui.text.AnnotatedString(keepWords(s.hint)), TextStyle(fontFamily = font, fontSize = 16.sp, lineHeight = 21.sp, color = Tone.Ink, textAlign = TextAlign.Center), constraints = Constraints(maxWidth = (w - 76f).toInt().coerceAtLeast(120)))
+    val a = ((s.age - 0.6f) / 0.4f).coerceIn(0f, 1f) * s.shade
+    val bw = m.size.width + 40f; val bh = m.size.height + 22f; val x0 = (w - bw) / 2; val y0 = 58f
+    drawRoundRect(Tone.Edge.copy(alpha = a), Offset(x0, y0 + 3f), Size(bw, bh), CornerRadius(22f)); drawRoundRect(Tone.Paper.copy(alpha = a), Offset(x0, y0), Size(bw, bh), CornerRadius(22f))
+    drawText(m, topLeft = Offset(x0 + 20f, y0 + 11f), alpha = a)
+}
+
+private fun DrawScope.seaIcon(o: Offset) {
+    drawCircle(Color(0xFFE3F6FF), 15f, o)
+    clipPath(Path().apply { addOval(Rect(o.x - 15f, o.y - 15f, o.x + 15f, o.y + 15f)) }) {
+        for ((dy, c) in listOf(-3f to Color(0xFF9ADCF8), 3f to Color(0xFF4FAEE8))) drawPath(Path().apply {
+            moveTo(o.x - 17f, o.y + dy); cubicTo(o.x - 8f, o.y + dy - 9f, o.x - 3f, o.y + dy + 7f, o.x + 4f, o.y + dy); cubicTo(o.x + 9f, o.y + dy - 5f, o.x + 13f, o.y + dy - 2f, o.x + 17f, o.y + dy + 2f)
+            lineTo(o.x + 17f, o.y + 17f); lineTo(o.x - 17f, o.y + 17f); close()
+        }, c)
+    }
+    drawCircle(Color(0xFF3480BE), 15f, o, style = pen(1.9f))
+}
+
+private fun DrawScope.puffIcon(o: Offset) {
+    drawCircle(Color(0xFFFFB4C0), 14.5f, o); drawCircle(InkSoft, 14.5f, o, style = pen(1.9f))
+    for (k in listOf(-1f, 1f)) { drawCircle(InkSoft, 1.9f, Offset(o.x + k * 5f, o.y - 1.5f)); drawCircle(Color(0xFFFF7D93), 2.6f, Offset(o.x + k * 9.2f, o.y + 3.4f)) }
+    drawCircle(InkSoft, 2f, Offset(o.x, o.y + 4.4f), style = pen(1.6f))
+    rotate(-35f, Offset(o.x - 6f, o.y - 8f)) { drawOval(Color.White.copy(alpha = 0.85f), Offset(o.x - 9.5f, o.y - 10f), Size(7f, 3.8f)) }
+}
+
+private fun DrawScope.nightIcon(o: Offset) {
+    drawCircle(Color(0xFF3D3F7E), 15f, o)
+    val moon = Path.combine(PathOperation.Difference, Path().apply { addOval(Rect(o.x - 10f, o.y - 8f, o.x + 8f, o.y + 10f)) }, Path().apply { addOval(Rect(o.x - 4f, o.y - 11f, o.x + 12f, o.y + 5f)) })
+    drawPath(moon, Color(0xFFFFE08A))
+    drawStar(Offset(o.x + 5.5f, o.y - 4.5f), 5.4f, Color.White); drawStar(Offset(o.x + 8.5f, o.y + 5f), 3f, Color(0xFFFFE08A))
 }
 
 private fun DrawScope.hideIcon(o: Offset) {

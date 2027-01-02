@@ -49,7 +49,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         fun gone()
     }
 
-    enum class Mode { FREE, STAND, STUCK, PERCH, ROLL, HELD, LEAP, RIDE, FLOAT, BOXED, PEEK }
+    enum class Mode { FREE, STAND, STUCK, PERCH, ROLL, HELD, LEAP, RIDE, FLOAT, BOXED, PEEK, SHOW }
     /** 세게 던졌을 때 벌어지는 일. 같은 일이 두 번 이어지지 않는다. */
     enum class Fling(val weight: Int) {
         /** 처음 닿은 벽에 철썩 붙는다. */
@@ -64,7 +64,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         ROLL(2),
     }
     enum class Item(private val ko: String) {
-        CRAYON("크레용"), SNACK("간식"), HIDE("숨기"), HOME("집으로");
+        SEA("바다"), PUFF("커져라"), NIGHT("별밤"), CRAYON("크레용"), SNACK("간식"), HIDE("숨기"), HOME("집으로");
 
         val label get() = tr(ko)
     }
@@ -138,9 +138,16 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
 
     /** 따라 나온 그림 친구. 스케치북에서 가장 늦게 부른 친구가 온다. */
     val pal: Pal? = start.buddies.lastOrNull { it.out }?.let { Pal(it, random) }
-    val palHidden get() = pal?.out != true || drawing || menu && big != null || big?.kiss == false || shrink <= 0f
+    val palHidden get() = pal?.out != true || drawing || show != null || menu && big != null || big?.kiss == false || shrink <= 0f
 
     var big: Big? = null; private set
+    /** What the pet is doing with the whole screen, if anything. */
+    var show: Show? = null; private set
+    /** Where gravity really points on the screen, as a unit vector. Unlike [downX] and [downY] it turns smoothly. */
+    var leanX = 0f; private set
+    var leanY = 1f; private set
+    internal val floor get() = bottom
+    internal val days get() = pet.ageDays(host.now())
     var toy: Toy? = null; private set
     var line: Line? = null; private set
     var stroke: List<Pt>? = null; private set
@@ -164,7 +171,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     /** 몸통 가운데에서 발바닥까지. */
     val half: Float get() = petShape(pet.stage).height * scale / 2f
     /** 몸통 가운데에서 옆구리까지. */
-    private val side: Float get() = petShape(pet.stage).halfWidth * scale
+    internal val side: Float get() = petShape(pet.stage).halfWidth * scale
     val footX get() = x - sin(rad(angle)) * half * (1f - flat * 0.4f)
     val footY get() = y + cos(rad(angle)) * half * (1f - flat * 0.4f)
     private val rightX get() = downY
@@ -174,11 +181,11 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     private fun deg(r: Float) = r * 180f / PI.toFloat()
 
     /** 크게 그리는 동안에는 작은 창의 펫을 숨긴다. */
-    val bodyHidden get() = big != null || mode == Mode.BOXED && toy?.kind == ToyKind.BOX
+    val bodyHidden get() = big != null || show != null || mode == Mode.BOXED && toy?.kind == ToyKind.BOX
     /** 화면 전체를 덮는 창이 필요한지. */
     val stageShown get() = stageTouch || guide || bubble != null || line != null || glints.isNotEmpty() || print > 0f || door != null || toy?.kind == ToyKind.BALLOON
     /** 이때만 화면의 터치를 받는다. 나머지는 아래 앱으로 그대로 지나간다. */
-    val stageTouch get() = menu || drawing || big != null
+    val stageTouch get() = menu || drawing || big != null || show != null
     /** 가만히 있을 때는 천천히 그려서 배터리를 아낀다. */
     val calm get() = !stageTouch && !guide && toy == null && line == null && glints.isEmpty() && door == null && (mode == Mode.STAND && proud <= 0f && abs(vx) + abs(vy) < 4f || mode == Mode.PEEK) && anim.eating == null && pal?.still != false
 
@@ -197,9 +204,10 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         x *= across; y *= down
         toy?.let { it.x = (it.x * across).coerceIn(left + it.r, right - it.r); it.y = (it.y * down).coerceIn(top + it.r, bottom - it.r) }
         goal = null; line = null; stroke = null; menu = false; print = 0f; glints.clear()
+        show = null
         when (mode) {
             Mode.PEEK -> { peekX = if (peekX > width / across / 2) right + half * 0.25f else left - half * 0.25f; x = peekX }
-            Mode.LEAP, Mode.RIDE, Mode.STUCK, Mode.PERCH, Mode.ROLL -> { leap = null; mode = Mode.FREE; calmDown(); vx = 0f; vy = 0f }
+            Mode.LEAP, Mode.RIDE, Mode.STUCK, Mode.PERCH, Mode.ROLL, Mode.SHOW -> { leap = null; mode = Mode.FREE; calmDown(); vx = 0f; vy = 0f }
             else -> Unit
         }
         big?.let { if (it.kiss) { big = null; it.end() } }
@@ -253,6 +261,12 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
 
     // ---- 폰에서 일어나는 일 ----
 
+    /** The raw pull on the phone, in screen directions. A phone lying flat keeps the last one. */
+    fun lean(ax: Float, ay: Float) {
+        val g = hypot(ax, ay)
+        if (!pet.settings.tilt) { leanX = downX; leanY = downY } else if (g > 2.5f) { leanX = ax / g; leanY = ay / g }
+    }
+
     fun gravity(dx: Float, dy: Float) {
         if (dx == downX && dy == downY || big != null || leaving) return
         downX = dx; downY = dy
@@ -261,6 +275,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     }
 
     fun shaken() {
+        show?.let { it.shake(); return }
         if (big != null || leaving || dizzy > 1f || mode == Mode.BOXED) return
         drop()
         mode = Mode.FREE
@@ -365,15 +380,18 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
 
     /** 메뉴 단추의 가운데 자리. */
     fun menuSpot(i: Item): Pt {
-        val step = min(82f, (width - 24f) / Item.entries.size)
-        val cx = x.coerceIn(step * 2 + 6f, width - step * 2 - 6f)
-        val cy = if (y - half - 96f > top + 40f) y - half - 84f else y + half + 84f
-        return Pt(cx + (i.ordinal - 1.5f) * step, cy)
+        val step = min(82f, (width - 24f) / MENU_WIDE)
+        val cx = x.coerceIn(step * MENU_WIDE / 2 + 6f, width - step * MENU_WIDE / 2 - 6f)
+        val row = i.ordinal / MENU_WIDE; val rows = (Item.entries.size - 1) / MENU_WIDE
+        val inRow = min(MENU_WIDE, Item.entries.size - row * MENU_WIDE)
+        val cy = if (y - half - 96f - rows * MENU_ROW > top + 40f) y - half - 84f - (rows - row) * MENU_ROW else y + half + 84f + row * MENU_ROW
+        return Pt(cx + (i.ordinal % MENU_WIDE - (inRow - 1) / 2f) * step, cy)
     }
-    val closeSpot get() = Pt(width / 2, 240f)
+    val closeSpot get() = Pt(width / 2, if (show != null) bottom - 44f else 240f)
 
     fun stageDown(px: Float, py: Float) {
         if (big != null) return
+        show?.let { if (hypot(closeSpot.x - px, closeSpot.y - py) < 38f) { it.finish(); sound(Sfx.POP) } else it.press(px, py); return }
         if (menu) {
             val hit = Item.entries.firstOrNull { val s = menuSpot(it); hypot(s.x - px, s.y - py) < 42f }
             menu = false
@@ -385,11 +403,13 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     }
 
     fun stageMove(px: Float, py: Float) {
+        show?.let { it.slide(px, py); return }
         val s = stroke ?: return
         if (hypot(s.last().x - px, s.last().y - py) > 3f) stroke = s + Pt(px, py)
     }
 
     fun stageUp() {
+        show?.let { it.lift(); return }
         val s = stroke ?: return
         stroke = null
         val d = DoodleReader.read(s, 44f) ?: run { say(tr("조금만 더 크게 그려 줘!"), 2.5f); return }
@@ -402,6 +422,9 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         when (i) {
             Item.HOME -> leave()
             Item.HIDE -> hide()
+            Item.SEA -> put(::Sea)
+            Item.PUFF -> put(::Puff)
+            Item.NIGHT -> put(::Night)
             Item.CRAYON -> if (awake()) { drop(); if (mode != Mode.STAND) mode = Mode.FREE; line = null; toy = null; drawing = true; drawAge = 0f }
             Item.SNACK -> if (awake()) {
                 val f = pet.favorite.takeIf { pet.favoriteFound && it.price <= pet.coins } ?: Food.entries.filter { it.price <= pet.coins }.random(random)
@@ -415,6 +438,23 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
     }
 
     private fun awake(): Boolean { if (pet.sleeping) say(tr("쿨… 음냐… 내일 놀자…"), 2.5f); return !pet.sleeping }
+
+    private fun put(make: (Roam, Random) -> Show) {
+        if (!awake()) return
+        drop()
+        toy = null; line = null; bubble = null; dizzy = 0f
+        mode = Mode.SHOW; vx = 0f; vy = 0f
+        show = make(this, random)
+    }
+
+    private fun stepShow(s: Show, dt: Float) {
+        s.step(dt)
+        x = s.x; y = s.y; angle = s.angle
+        if (!s.over) return
+        show = null
+        mode = Mode.FREE; calmDown(); vx = s.vx; vy = s.vy; rest = 1.5f
+        s.after()
+    }
 
     private fun hide() {
         drop()
@@ -564,6 +604,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
             if (b.done) { big = null; x = b.spot.x; y = b.spot.y - half; angle = 0f; vx = 0f; vy = 0f; b.end() }
             return
         }
+        show?.let { stepShow(it, dt); return }
         toy?.let { stepToy(it, dt) }
         if (afterEat > 0f) { afterEat -= dt; if (afterEat <= 0f) ate() }
         when (mode) {
@@ -592,6 +633,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
                     angle = turnTo(angle, floorAngle + sway * 9f, 8f, dt)
                 }
             }
+            Mode.SHOW -> mode = Mode.FREE
             Mode.BOXED -> toy?.let { x = it.x; y = it.y } ?: run { mode = Mode.FREE }
             Mode.PEEK -> {
                 x = ease(x, peekX, 7f, dt)
@@ -989,6 +1031,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
 
     private fun burst(s: Spark, n: Int) = anim.burst(s, n, 0f, -80f)
     private fun sound(s: Sfx) = host.sound(s, pet)
+    internal fun play(s: Sfx) = sound(s)
 
     private fun change(p: PetState) {
         if (p == pet) return
@@ -1008,7 +1051,7 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
 
     /** 하던 놀이를 멈추고 손이 빈 상태가 된다. */
     private fun drop() {
-        menu = false; drawing = false; stroke = null; goal = null; leap = null
+        menu = false; drawing = false; stroke = null; goal = null; leap = null; show = null
         if (mode == Mode.BOXED || mode == Mode.FLOAT) toy = null
         if (mode != Mode.STAND) mode = Mode.FREE
         calmDown()
@@ -1035,6 +1078,9 @@ class Roam(start: PetState, private val host: Host, private val random: Random =
         const val GUIDE_BEAT = 2.4f
         /** 펫을 그리는 창의 한 변. 어느 쪽으로 누워도 귀와 꼬리까지 들어간다. */
         const val BODY = 148f
+        /** Buttons in one row of the menu, and the height of a row. */
+        const val MENU_WIDE = 4
+        private const val MENU_ROW = 84f
         private const val GRAVITY = 2400f
         private const val HOP = 300f
         private const val PERCH = 0.75f

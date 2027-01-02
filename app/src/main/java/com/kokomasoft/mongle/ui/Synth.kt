@@ -52,6 +52,13 @@ object Synth {
         Sfx.HEART -> listOf(Note(0f, 0.13f, 150f, 84f, 0.5f), Note(0.19f, 0.15f, 128f, 72f, 0.36f))
         // A small drum under the song.
         Sfx.TAP -> listOf(Note(0f, 0.10f, 210f, 120f, 0.34f, 0.10f))
+        // Mostly noise that falls in pitch, with a few drops after it.
+        Sfx.SPLASH -> listOf(Note(0f, 0.34f, 420f, 130f, 0.40f, 0.72f), Note(0.05f, 0.5f, 900f, 300f, 0.14f, 0.94f), Note(0.26f, 0.06f, 620f, 1250f, 0.20f), Note(0.38f, 0.05f, 800f, 1500f, 0.13f))
+        // One breath into a balloon; the rubber squeaks a little.
+        Sfx.BLOW -> listOf(Note(0f, 0.30f, 300f, 420f, 0.17f, 0.90f), Note(0.04f, 0.24f, 330f, 610f, 0.16f, 0.05f))
+        // Air flapping out of the neck of a balloon: short buzzes, lower and further apart as it empties.
+        Sfx.WHEEZE -> generateSequence(0f) { it + 0.020f + it * 0.011f }.takeWhile { it < 2.3f }.mapIndexed { i, t -> val f = 330f - 92f * t + 46f * sin(t * 9f); Note(t, 0.034f, f, f * 0.72f, 0.30f * (1f - t / 2.9f), if (i % 3 == 0) 0.5f else 0.22f) }.toList()
+        Sfx.TWINKLE -> listOf(1568f, 2093f, 2637f, 3136f).mapIndexed { i, f -> Note(i * 0.06f, 0.5f, f, f, 0.12f) }
         Sfx.OUCH -> listOf(Note(0f, 0.24f, 520f, 160f, 0.45f, 0.1f))
     }
 

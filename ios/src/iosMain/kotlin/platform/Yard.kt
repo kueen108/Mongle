@@ -106,6 +106,7 @@ class Yard(start: PetState, private val from: Spot, private val device: IosDevic
             if (jolts >= 4) { jolts = 0; roam.shaken() }
             return
         }
+        roam.lean(-sx, sy)
         val way = when {
             !roam.pet.settings.tilt -> 0 to 1
             abs(sy) > 5f && abs(sy) > abs(sx) * 1.5f -> 0 to if (sy > 0) 1 else -1
