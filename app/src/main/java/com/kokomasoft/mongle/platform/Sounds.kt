@@ -58,8 +58,8 @@ class Sounds(private val context: Context) {
             return
         }
         val ms = when (sound) {
-            Sfx.POP, Sfx.CATCH, Sfx.BUBBLE, Sfx.STRETCH, Sfx.TAP, Sfx.BLOW, Sfx.TWINKLE -> 10L
-            Sfx.COIN, Sfx.GROW, Sfx.LIFE, Sfx.SQUISH, Sfx.BOING, Sfx.SPLASH -> 28L
+            Sfx.POP, Sfx.CATCH, Sfx.BUBBLE, Sfx.STRETCH, Sfx.TAP, Sfx.BLOW, Sfx.TWINKLE, Sfx.LAUNCH -> 10L
+            Sfx.COIN, Sfx.GROW, Sfx.LIFE, Sfx.SQUISH, Sfx.BOING, Sfx.SPLASH, Sfx.BOOM -> 28L
             Sfx.OUCH, Sfx.NOPE -> 45L
             Sfx.MUNCH, Sfx.CHIRP, Sfx.SLEEP, Sfx.DREAM, Sfx.SCRATCH, Sfx.HEART, Sfx.WHEEZE -> return
         }

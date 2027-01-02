@@ -14,7 +14,7 @@ Android Studio로 열거나 `./gradlew installRelease`. 폰에서는 debug보다
 | --- | --- |
 | `core` | 게임 규칙. 자라기는 `Forms.kt`, 여행은 `Travel.kt`, 할 일과 질문은 `Daily.kt`, 대화 기억은 `Bond.kt`, 크레용 그림 알아보기는 `Doodles.kt`, 살아난 그림의 몸은 `Sketch.kt`, 꿈은 `Dream.kt`, 콧노래 알아듣기는 `Song.kt`, 사진을 크레용 획으로 바꾸기는 `Painter.kt`, 영화에 넣을 장면 고르기는 `Film.kt`, 미래로 보내는 편지는 `Letter.kt`. `PetState`를 받아 새 `PetState`를 돌려주는 순수 함수라 단위 테스트가 쉽다. 수치 조정은 `PetEngine.kt`와 `Items.kt`에서 |
 | `art` | 그림. 캐릭터는 `PetArt.kt`, 자세와 표정 값은 `PetPose.kt` |
-| `ui` | 화면과 `GameModel`. 움직임은 `PetAnimator.kt`의 용수철 물리에서 나온다. 홈 화면에서의 움직임은 `Roam.kt`, 그림은 `RoamArt.kt`, 꾹 눌러 여는 바다·커져라·별밤은 `Show.kt`와 `ShowArt.kt`. 방의 깊이와 접힘은 `Depth.kt`, 그림 친구들은 `Playroom.kt`(방)와 `Pal.kt`(마실). 놀이는 `CatchGame` 같은 규칙 클래스와 화면을 한 파일에 두고(`JumpGame.kt`, `MatchGame.kt`, `SeekGame.kt`, `BeatGame.kt`, `ChamGame.kt`, `TowerGame.kt`), 시작과 결과 창은 `GameScreen.kt`의 `GameShell`이 맡는다 |
+| `ui` | 화면과 `GameModel`. 움직임은 `PetAnimator.kt`의 용수철 물리에서 나온다. 홈 화면에서의 움직임은 `Roam.kt`, 그림은 `RoamArt.kt`, 꾹 눌러 여는 바다·커져라·별밤은 `Show.kt`와 `ShowArt.kt`. 방의 깊이와 접힘은 `Depth.kt`, 그림 친구들은 `Playroom.kt`(방)와 `Pal.kt`(마실). 놀이는 `CatchGame` 같은 규칙 클래스와 화면을 한 파일에 두고(`JumpGame.kt`, `MatchGame.kt`, `SeekGame.kt`, `BeatGame.kt`, `ChamGame.kt`, `TowerGame.kt`, `SparkGame.kt`, `MergeGame.kt`, `SledGame.kt`), 시작과 결과 창은 `GameScreen.kt`의 `GameShell`이 맡는다 |
 | `ai` | 오프라인 `LocalBrain`과, 연결한 AI로 생각하는 `Thinker`의 두 구현 `ChatGptBrain`, `ClaudeBrain`. 묻는 말과 답 해석은 `PetPrompt.kt` 한곳에 있다 |
 | `platform` | 저장, 키 보관, 효과음과 배경 음악 합성, 알림, 위젯(`PetWidget`), 홈 화면 마실(`RoamService`), 공유(`SharePicture`), 센서(`Motion`), 사진 읽기(`Snap`), 마이크와 노래 재생(`Mic`), `MainActivity` |
 

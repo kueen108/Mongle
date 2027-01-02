@@ -148,10 +148,13 @@ object PetEngine {
 
     /** 한 판의 코인 보상. 결과 화면과 실제 지급이 같은 값을 쓴다. */
     fun coinsFor(game: Game, score: Int): Int = when (game) {
+        Game.SPARK -> min(60, 5 + score / 6)
+        Game.MERGE -> min(60, 5 + score / 60)
+        Game.SLED -> min(60, 5 + score / 8)
         Game.CATCH -> 5 + score / 2
         Game.JUMP -> min(60, 5 + score / 8)
         Game.MATCH -> min(60, 5 + score / 2)
-        Game.SEEK -> min(60, 5 + score / 3)
+        Game.SEEK -> min(60, 5 + score / 8)
         Game.BEAT -> 5 + score / 4
         Game.CHAM -> min(60, 5 + score / 2)
         Game.TOWER -> min(60, 5 + score / 2)

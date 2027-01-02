@@ -157,15 +157,16 @@ fun DrawScope.drawPet(
             translate(0f, -pose.lift)
             rotate(pose.tilt, Offset.Zero)
         }) {
-            drawTail(species, c, w, h, pose, shape)
+            if (!pose.turned) drawTail(species, c, w, h, pose, shape)
             drawBodyShape(species, stage, c, shape, w, h, pose, grown)
-            drawFace(species, c, shape, w, h, pose)
+            if (!pose.turned) drawFace(species, c, shape, w, h, pose)
             neck?.let { clipPath(neckClip(w, h)) { drawNeckAccessory(it, w, h) } }
-            if (shape.limbs) {
+            if (shape.limbs && !pose.turned) {
                 drawArm(c, w, h, -1f, pose.armL)
                 drawArm(c, w, h, 1f, pose.armR)
             }
-            face?.let { drawFaceAccessory(it, shape.eyeGap, -h * shape.eyeY, pose.lookX * 3f, pose.lookY * 2f) }
+            if (pose.turned) translate(-w * (if (species == Species.CAT) 0.66f else if (species == Species.DINO) 0.62f else 0.92f), -h * 0.10f) { drawTail(species, c, w, h, pose, shape) }
+            else face?.let { drawFaceAccessory(it, shape.eyeGap, -h * shape.eyeY, pose.lookX * 3f, pose.lookY * 2f) }
             if (hat != null) drawHatAccessory(hat, w, h) else grown?.let { drawFormTopper(it, h) }
         }
     }
@@ -264,10 +265,10 @@ private fun DrawScope.drawBodyShape(s: Species, stage: Stage, c: PetColors, shap
                     drawOval(c.accent, Offset(-w * 1.22f, -h * 0.30f), Size(w * 0.55f, h * 0.26f))
                 }
             }
-            Species.BUNNY -> drawOval(c.accent.copy(alpha = 0.85f), Offset(-w * 0.50f, -h * 0.27f), Size(w, h * 0.42f))
-            Species.BEAR -> drawOval(c.accent.copy(alpha = 0.80f), Offset(-w * 0.52f, -h * 0.25f), Size(w * 1.04f, h * 0.42f))
+            Species.BUNNY -> if (!pose.turned) drawOval(c.accent.copy(alpha = 0.85f), Offset(-w * 0.50f, -h * 0.27f), Size(w, h * 0.42f))
+            Species.BEAR -> if (!pose.turned) drawOval(c.accent.copy(alpha = 0.80f), Offset(-w * 0.52f, -h * 0.25f), Size(w * 1.04f, h * 0.42f))
             Species.DINO -> {
-                drawOval(c.accent, Offset(-w * 0.52f, -h * 0.28f), Size(w * 1.04f, h * 0.46f))
+                if (!pose.turned) drawOval(c.accent, Offset(-w * 0.52f, -h * 0.28f), Size(w * 1.04f, h * 0.46f))
                 val dot = if (form == null) Color(0x5566BF93) else c.shade.copy(alpha = 0.7f)
                 drawCircle(dot, 7f, Offset(-w * 0.56f, -h * 0.80f))
                 drawCircle(dot, 4.5f, Offset(-w * 0.38f, -h * 0.88f))
@@ -292,7 +293,7 @@ private fun DrawScope.drawBodyShape(s: Species, stage: Stage, c: PetColors, shap
     }
 
     // 귀 안쪽
-    when (s) {
+    if (!pose.turned) when (s) {
         Species.CAT -> for (e in listOf(left, right)) {
             drawPath(earPath(s).placed(e.x, e.y - 1f, e.deg, shape.ear * 0.52f, shape.ear * 0.58f), c.inner)
         }

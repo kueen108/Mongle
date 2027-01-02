@@ -59,6 +59,10 @@ object Synth {
         // Air flapping out of the neck of a balloon: short buzzes, lower and further apart as it empties.
         Sfx.WHEEZE -> generateSequence(0f) { it + 0.020f + it * 0.011f }.takeWhile { it < 2.3f }.mapIndexed { i, t -> val f = 330f - 92f * t + 46f * sin(t * 9f); Note(t, 0.034f, f, f * 0.72f, 0.30f * (1f - t / 2.9f), if (i % 3 == 0) 0.5f else 0.22f) }.toList()
         Sfx.TWINKLE -> listOf(1568f, 2093f, 2637f, 3136f).mapIndexed { i, f -> Note(i * 0.06f, 0.5f, f, f, 0.12f) }
+        // A rocket climbing away.
+        Sfx.LAUNCH -> listOf(Note(0f, 0.85f, 520f, 1750f, 0.15f, 0.16f), Note(0f, 0.5f, 300f, 900f, 0.10f, 0.9f))
+        // A firework far overhead: one deep thump, then a shower of crackles.
+        Sfx.BOOM -> listOf(Note(0f, 0.34f, 170f, 58f, 0.50f, 0.28f), Note(0.01f, 0.55f, 500f, 160f, 0.18f, 0.94f)) + (0..8).map { Note(0.20f + it * 0.055f, 0.035f, 1500f + it % 3 * 500f, 2600f, 0.085f - it * 0.006f, 0.55f) }
         Sfx.OUCH -> listOf(Note(0f, 0.24f, 520f, 160f, 0.45f, 0.1f))
     }
 

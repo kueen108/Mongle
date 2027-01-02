@@ -53,6 +53,9 @@ data class Friend(
 )
 
 enum class Game(private val ko: String, private val about: String) {
+    SPARK("불꽃 그리기", "같은 색 불씨를 이어 밤하늘을 수놓아요"),
+    MERGE("말랑 합치기", "같은 말랑이를 붙여 크게 키워요"),
+    SLED("무지개 썰매", "무지개 길을 타고 우주까지 달려요"),
     CATCH("간식 받기", "떨어지는 간식을 30초 동안 받아요"),
     JUMP("구름 타기", "구름을 밟고 끝없이 올라가요"),
     MATCH("짝 맞추기", "같은 그림 두 장을 찾아요"),

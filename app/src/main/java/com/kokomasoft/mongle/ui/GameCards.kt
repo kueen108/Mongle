@@ -17,6 +17,7 @@ import com.kokomasoft.mongle.art.drawFood
 import com.kokomasoft.mongle.art.drawGlyph
 import com.kokomasoft.mongle.art.drawPet
 import com.kokomasoft.mongle.art.drawSouvenir
+import com.kokomasoft.mongle.art.drawStar
 import com.kokomasoft.mongle.core.Food
 import com.kokomasoft.mongle.core.Game
 import com.kokomasoft.mongle.core.PetState
@@ -28,6 +29,22 @@ internal fun DrawScope.drawGameCard(g: Game, pet: PetState) {
     drawSky(3f)
     val foot = Offset(center.x, h * 0.96f)
     when (g) {
+        Game.SPARK -> {
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF141746), Color(0xFF4A3F86), Color(0xFFA06C97))))
+            val heart = SparkGame.points(SparkGame.Shape.HEART, pet.species, kotlin.random.Random(1), 46)
+            for ((i, p) in heart.withIndex()) for (k in listOf(1f, 0.62f)) drawCircle(sparkColor(SparkGame.ANY, i * 0.045f + k), w * 0.019f * k, Offset(w * 0.5f + p.x * w * 0.37f * k, h * 0.35f + p.y * w * 0.33f * k))
+            drawPet(pet, PetPose(eyes = Eyes.SPARKLE, mouth = Mouth.OPEN, lookY = -1f, armL = 1f, armR = 1f), foot, w / 330f, false)
+        }
+        Game.MERGE -> {
+            drawRect(Brush.verticalGradient(listOf(Color(0xFFFFDCE6), Color(0xFFFFF4E2))))
+            for ((k, x, y) in listOf(Triple(7, 0.30f, 0.70f), Triple(4, 0.74f, 0.77f), Triple(5, 0.66f, 0.36f), Triple(1, 0.28f, 0.27f))) drawMochi(k, Offset(w * x, h * y), w * listOf(0.13f, 0.2f, 0.27f)[if (k == 7) 2 else if (k == 1) 0 else 1], (x - 0.5f) * 30f, pet, happy = k != 4)
+        }
+        Game.SLED -> {
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF6D6BC4), Color(0xFFF59AAE), Color(0xFFFFD9A0))))
+            for (i in 0 until 7) { val c = listOf(Color(0xFFFF8C9E), Color(0xFFFFB472), Color(0xFFFFE07A), Color(0xFFA4E59A), Color(0xFF86D3F7), Color(0xFF9FA8F5), Color(0xFFD3A4F2))[i]; drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(w * (0.56f + i * 0.012f), h * 0.36f); lineTo(w * (0.572f + i * 0.012f), h * 0.36f); lineTo(w * (0.0f + (i + 1) * 0.1429f), h); lineTo(w * i * 0.1429f, h); close() }, c) }
+            drawStar(Offset(w * 0.2f, h * 0.24f), w * 0.1f, Color(0xFFFFF0A0)); drawStar(Offset(w * 0.85f, h * 0.2f), w * 0.07f, Color.White)
+            drawPet(pet, PetPose(eyes = Eyes.HAPPY, mouth = Mouth.OPEN, armL = 1f, armR = 1f, tilt = -7f), Offset(center.x, h * 0.90f), w / 300f, false)
+        }
         Game.CATCH -> {
             drawPet(pet, PetPose(eyes = Eyes.SPARKLE, mouth = Mouth.OPEN, armL = 1f, armR = 1f), foot, w / 260f, false)
             drawFood(Food.STRAWBERRY, Offset(w * 0.3f, h * 0.2f), w * 0.3f); drawFood(Food.COOKIE, Offset(w * 0.74f, h * 0.28f), w * 0.26f)

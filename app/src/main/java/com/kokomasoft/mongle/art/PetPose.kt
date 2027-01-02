@@ -35,4 +35,6 @@ data class PetPose(
     val blush: Float = 0.6f,
     /** 0 = 깨끗함, 1 = 꼬질꼬질. */
     val dirt: Float = 0f,
+    /** Seen from behind: no face, and the tail in front. */
+    val turned: Boolean = false,
 )

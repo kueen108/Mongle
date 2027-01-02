@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
@@ -120,6 +121,9 @@ class CatchGame(private val random: Random = Random.Default) {
 
 @Composable
 fun GameScreen(m: GameModel, pet: PetState, game: Game, insets: PaddingValues, running: Boolean = true) = when (game) {
+    Game.SPARK -> SparkScreen(m, pet, insets, running = running)
+    Game.MERGE -> MergeScreen(m, pet, insets, running = running)
+    Game.SLED -> SledScreen(m, pet, insets, running = running)
     Game.CATCH -> CatchScreen(m, pet, insets, running = running)
     Game.JUMP -> JumpScreen(m, pet, insets, running = running)
     Game.MATCH -> MatchScreen(m, pet, insets, running = running)
@@ -141,12 +145,15 @@ fun CatchScreen(m: GameModel, pet: PetState, insets: PaddingValues, game: CatchG
     drawGame(pet, game, time)
 }
 
-/** 모든 놀이가 함께 쓰는 틀. 시계, 점수판, 시작 안내, 결과를 맡는다. [aim]은 누르고 있는 가로 자리, [tap]은 누른 순간의 자리와 화면의 세로 비율을 받는다. */
+/** What the finger did, for games that are played by drawing. */
+enum class Hand { DOWN, MOVE, UP }
+
+/** 모든 놀이가 함께 쓰는 틀. 시계, 점수판, 시작 안내, 결과를 맡는다. [aim]은 누르고 있는 가로 자리, [tap]은 누른 순간의 자리와, [drag]는 한 손가락이 지나간 자리와 화면의 세로 비율을 받는다. */
 @Composable
 internal fun GameShell(
     m: GameModel, pet: PetState, kind: Game, insets: PaddingValues, running: Boolean,
     how: String, score: () -> Int, over: () -> Boolean, status: () -> String, gauge: () -> Float,
-    step: (Float) -> Sfx?, aim: ((Float) -> Unit)?, tap: ((Float, Float, Float) -> Sfx?)? = null,
+    step: (Float) -> Sfx?, aim: ((Float) -> Unit)?, tap: ((Float, Float, Float) -> Sfx?)? = null, drag: ((Hand, Float, Float, Float) -> Sfx?)? = null,
     content: @Composable androidx.compose.foundation.layout.BoxScope.(started: Boolean, frame: () -> Long) -> Unit = { _, _ -> },
     draw: DrawScope.(Float) -> Unit,
 ) {
@@ -155,7 +162,7 @@ internal fun GameShell(
     var time by remember { mutableStateOf(0f) }
     val before = remember { PetEngine.best(pet, kind) }
     // A game may arrive after the screen does, so the loops below must not hold on to the first ones.
-    val nowStep by rememberUpdatedState(step); val nowOver by rememberUpdatedState(over); val nowTap by rememberUpdatedState(tap)
+    val nowStep by rememberUpdatedState(step); val nowOver by rememberUpdatedState(over); val nowTap by rememberUpdatedState(tap); val nowDrag by rememberUpdatedState(drag)
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
         var last = 0L
@@ -170,7 +177,21 @@ internal fun GameShell(
             frame++
         }
     }
-    val touch = if (tap != null) Modifier.pointerInput(Unit) {
+    val touch = if (drag != null) Modifier.pointerInput(Unit) {
+        awaitPointerEventScope {
+            var held: PointerId? = null
+            while (true) for (c in awaitPointerEvent().changes) {
+                // Only the first finger draws. Resting the other hand on the screen changes nothing.
+                val what = when {
+                    held == null && c.changedToDown() && started -> { held = c.id; Hand.DOWN }
+                    c.id != held -> continue
+                    c.pressed -> Hand.MOVE
+                    else -> { held = null; Hand.UP }
+                }
+                if (!nowOver()) nowDrag?.invoke(what, c.position.x / size.width, c.position.y / size.height, size.height / size.width.toFloat())?.let(m::gameSound)
+            }
+        }
+    } else if (tap != null) Modifier.pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
                 // Every finger counts, so two thumbs can drum together.
